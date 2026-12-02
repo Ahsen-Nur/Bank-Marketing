@@ -16,6 +16,7 @@ Portekiz'deki bir bankanın telefonla pazarlama kampanyasında, bir müşterinin
 - İndirilen CSV'de 52.124 eksik hücre görüldü (toplam hücrelerin yaklaşık %6,78'i): `poutcome` 36.959, `contact` 13.020, `education` 1.857, `job` 288.
 - Veri sayfasının özet alanı eksik değer olmadığını belirtirken UCI API metadatası ve indirilen CSV eksik değer bulunduğunu gösteriyor. Bu tutarsızlık raporda kaynak/veri sınırlılığı olarak not edilecek; analiz ham CSV'deki değerlere göre yürütülecek.
 - `pdays=-1`, önceki kampanyada müşteriye daha önce ulaşılmadığını belirten özel bir değerdir; doğrudan eksik değer gibi ele alınmayacaktır.
+- CSV'de `day_of_week` adıyla verilen sütunun değerleri 1–31 aralığındadır; bu değer aralığı UCI açıklamasındaki haftanın günü tanımıyla uyuşmuyor. Alanın anlamı doğrulanmadan yeniden kodlanmayacaktır.
 - UCI'nin değişken açıklaması `duration` için açık veri sızıntısı uyarısı yapar.
 
 Ham veri Git'e eklenmez. `src/data/download_data.py` resmî UCI CSV'sini HTTPS üzerinden indirip `data/raw/bank_marketing.csv` konumuna kaydeder.
@@ -24,7 +25,7 @@ Ham veri Git'e eklenmez. `src/data/download_data.py` resmî UCI CSV'sini HTTPS �
 
 UCI kaynağı veri kayıtlarını tarihe göre sıralı tanımlar. İndirilen CSV'de aylar artan takvim sırasındaki bloklar hâlinde ilerliyor ve her blokta gün değeri geriye gitmiyor. Yıl bilgisi dosyada bulunmadığından gerçek tarih yeniden oluşturulamaz; bu nedenle kaynak satır sırası zamanın yaklaşık göstergesi olarak kullanılacak ve bu sınırlılık raporda belirtilecektir.
 
-İlk denetimde satırların ilk %80'i eğitim, son %20'si test olarak ayrıldığında hedef oranları sırasıyla %6,73 ve %31,58 çıktı. Bu belirgin dağılım kayması test sonuçlarının yorumunda açıkça ele alınacaktır. Nihai bölme/doğrulama düzeni, veri sırası ve sınıf sayıları yeniden kontrol edildikten sonra sabitlenecektir.
+Yaklaşık %80 sınırı bir ay bloğunun ortasına denk geldiği için ilk tam ay bloğu sınırı olan 34.177. satırda bölme yapılır: eğitim %75,6, test %24,4. Bu ilk ayrımda `yes` oranı eğitimde %6,64, testte %27,36'dır. Belirgin hedef dağılımı kayması test sonuçlarının yorumunda ele alınacaktır. Bölme kuralı `notebooks/01_data_audit.ipynb` içinde uygulanır ve yalnızca eğitim bölümü çapraz doğrulama/model geliştirme için kullanılır.
 
 ## Çalışma planı
 
