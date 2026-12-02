@@ -4,23 +4,23 @@ Bu depo, BYM447 dersi kapsamında UCI Bank Marketing veri seti üzerinde yürüt
 
 ## Problem
 
-Portekiz'deki bir bankanın telefonla pazarlama kampanyasında, bir müşterinin vadeli mevduat aboneliği (`y`) yapıp yapmayacağını tahmin etmek. Operasyonel senaryo, tahmini mevcut telefon görüşmesinin sonucu bilinmeden önce üretmektir. Bu nedenle görüşme süresini (`duration`) kullanan sonuçlar, gerçekçi olmayan bilgi sızıntısı riski taşır; ana modelleme hattında bu sütun dışarıda bırakılacaktır.
+Portekiz'deki bir bankanın telefonla pazarlama kampanyasında, bir müşterinin vadeli mevduat aboneliği (`y`) yapıp yapmayacağını tahmin etmek. Projedeki operasyonel senaryo, tahmini mevcut telefon görüşmesinin sonucu bilinmeden önce üretmektir. Bu nedenle görüşme süresini (`duration`) kullanan sonuçlar, gerçekçi olmayan bilgi sızıntısı riski taşır; ana modelleme hattında bu sütun dışarıda bırakılacaktır.
 
 ## Veri seti
 
 - Kaynak: [UCI Machine Learning Repository — Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing)
 - UCI veri kümesi kimliği: `222`
-- UCI'nin bildirdiği boyut: 45.211 kayıt, 16 girdi özelliği ve `y` hedefi.
+- UCI'nin bildirdiği boyut: 45.211 kayıt ve 16 girdi özelliği; hedef `y`.
 - Değişken türleri: kategorik ve sayısal.
 - Ön işleme gerekçesi: hedef sınıfları dengesizdir. Sınıf dağılımı ilk EDA aşamasında yeniden hesaplanıp raporlanacaktır.
 - UCI kaynağına göre eksik değer yoktur.
 
-Veri dosyası depoya eklenmez. `src/data/download_data.py` veriyi UCI'nin `ucimlrepo` arayüzü üzerinden indirerek `data/raw/bank_marketing.csv` konumuna kaydeder.
+Veri dosyası depoya eklenmez. `src/data/download_data.py` dosyası veriyi UCI'nin `ucimlrepo` arayüzü üzerinden indirerek `data/raw/bank_marketing.csv` konumuna kaydeder.
 
 ## Çalışma planı
 
 1. Veri kaynağını sabitleme ve veri kalite denetimi
-2. Ön işleme başlamadan eğitim/test ayrımı ve uygun doğrulama düzenini belirleme
+2. Eğitim/test ayrımını ön işleme başlamadan yapma; uygun doğrulama düzenini belirleme
 3. EDA ve veri ön işleme hattı
 4. Basit referans model ve en az dört farklı model
 5. Çapraz doğrulama ile model/hiperparametre karşılaştırması; test kümesini yalnızca nihai değerlendirmede kullanma
