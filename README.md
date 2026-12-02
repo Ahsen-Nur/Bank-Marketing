@@ -22,15 +22,12 @@ Portekiz'deki bir bankanın telefonla pazarlama kampanyasında, bir müşterinin
 
 Yaklaşık %80 sınırı bir ay bloğunun ortasına denk geldiği için ilk tam ay bloğu sınırı olan 34.177. satırda bölme yapılır: eğitim %75,6, test %24,4. Bu ilk ayrımda `yes` oranı eğitimde %6,64, testte %27,36'dır. Belirgin hedef dağılımı kayması test sonuçlarının yorumunda ele alınacaktır. Bölme kuralı `notebooks/01_data_audit.ipynb` içinde uygulanır ve yalnızca eğitim bölümü model geliştirme/çapraz doğrulama için kullanılır.
 
-## Çalışma planı
+## Çalışma içeriği
 
-1. Veri kaynağını sabitleme ve veri kalite denetimi
-2. Ön işleme başlamadan eğitim/test ayrımı ve doğrulama düzenini belirleme
-3. EDA ve veri ön işleme hattı
-4. Basit referans model ve en az dört farklı model
-5. Çapraz doğrulama ile model/hiperparametre karşılaştırması; test kümesini yalnızca nihai değerlendirmede kullanma
-6. Ablasyon, öğrenme ve doğrulama eğrileri, test hatalarının analizi
-7. Sonuçları kodla yeniden üretilebilir Türkçe PDF raporuna aktarma
+1. `notebooks/01_data_audit.ipynb`: veri kalitesi denetimi, keşifsel analiz, kronolojik eğitim/test ayrımı
+2. `notebooks/02_modeling_experiments.ipynb`: ön işleme pipeline'ı, Dummy referansı ve dört sınıflandırıcı, zaman sıralı CV, hiperparametre eğrisi, ablation, öğrenme eğrisi, nihai test ve hata analizi
+3. `reports/figures/` ve `reports/tables/`: notebook'lardan üretilen sonuç görselleri ve tablolar
+4. `reports/pdf/`: Türkçe proje raporu
 
 ## Kurulum
 
@@ -43,14 +40,19 @@ pip install -r requirements.txt
 python src/data/download_data.py
 ```
 
-Sonraki analiz adımları `notebooks/` altında ve yeniden kullanılabilir kod `src/` altında tutulacaktır. Sonuç görselleri `reports/figures/`, tablolar `reports/tables/` altında saklanacaktır.
+Analizler `notebooks/` altında, veri edinme kodu `src/` altında tutulur. Sonuç görselleri `reports/figures/`, tablolar `reports/tables/` altında saklanır.
 
 ## Tekrarlanabilirlik ve veri politikası
 
-- Rastgelelik içeren tüm adımlarda sabit `random_state` kullanılacaktır.
-- Ön işleme adımları yalnızca eğitim verisi üzerinde öğrenilecek ve doğrulama/teste pipeline aracılığıyla uygulanacaktır.
+- Rastgelelik içeren adımlarda `random_state=42` kullanılır.
+- Ön işleme adımları yalnızca ilgili eğitim katında öğrenilir ve doğrulama/teste pipeline aracılığıyla uygulanır.
 - Ham veri Git'e eklenmez; kaynak ve indirme kodu bu depoda bulunur.
-- Henüz model sonucu üretilmedi; performans iddiası sunulmuyor.
+- Test kümesi model/hiperparametre seçiminde kullanılmaz; yalnızca seçilen modelin nihai değerlendirmesi içindir.
+- Veri setinin dönemsel hedef oranı değişimi ve test diliminin eğitimden farklı olması, raporda temel bir sınırlılık olarak ele alınır.
+
+## Yapay zekâ aracı kullanım beyanı
+
+Proje sürecinde ChatGPT içindeki Codex; veri kaynağını inceleme, kod/notebook hazırlama ve gözden geçirme, analiz çıktılarının yorumlanması ve rapor taslağının hazırlanmasında kullanılmıştır. Raporun ilgili bölümünde kapsamı açıklanır. Teslimden önce tüm kod ve bulgular öğrenci tarafından kontrol edilmelidir.
 
 ## Atıf
 

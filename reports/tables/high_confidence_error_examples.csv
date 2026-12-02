@@ -1,0 +1,11 @@
+age,job,marital,education,contact,month,campaign,pdays,previous,actual,predicted,probability_yes,error_type
+68,retired,married,tertiary,cellular,mar,1,92,3,0,1,0.5928404752154821,False Positive
+75,retired,divorced,primary,cellular,mar,1,-1,0,0,1,0.5888076242601787,False Positive
+64,retired,married,primary,cellular,mar,1,91,1,0,1,0.5881542921636737,False Positive
+76,retired,divorced,primary,cellular,apr,5,184,2,0,1,0.5850317939156964,False Positive
+77,management,married,tertiary,cellular,mar,1,-1,0,0,1,0.584743413558613,False Positive
+70,management,married,tertiary,cellular,mar,1,-1,0,0,1,0.584743413558613,False Positive
+71,retired,married,primary,cellular,mar,4,-1,0,0,1,0.5846367643960082,False Positive
+70,retired,married,primary,cellular,mar,1,-1,0,0,1,0.5846367643960082,False Positive
+86,retired,married,primary,cellular,mar,3,-1,0,0,1,0.5846367643960082,False Positive
+64,retired,married,secondary,cellular,mar,1,88,1,0,1,0.5846367643960082,False Positive
