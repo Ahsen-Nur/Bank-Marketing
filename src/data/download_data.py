@@ -1,38 +1,49 @@
-"""Download the official UCI Bank Marketing dataset to the local raw-data folder."""
+"""Download and validate the official UCI Bank Marketing CSV."""
 
+from io import BytesIO
 from pathlib import Path
+from urllib.request import urlopen
 
 import pandas as pd
-from ucimlrepo import fetch_ucirepo
 
 UCI_DATASET_ID = 222
+DATA_URL = "https://archive.ics.uci.edu/static/public/222/data.csv"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_PATH = PROJECT_ROOT / "data" / "raw" / "bank_marketing.csv"
+REQUEST_TIMEOUT_SECONDS = 60
 
 
 def main() -> None:
-    dataset = fetch_ucirepo(id=UCI_DATASET_ID)
-    features = dataset.data.features
-    target = dataset.data.targets
+    # urllib uses Python's default certificate store and verifies HTTPS certificates.
+    with urlopen(DATA_URL, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        if response.status != 200:
+            raise RuntimeError(f"UCI indirmesi başarısız oldu: HTTP {response.status}")
+        raw_bytes = response.read()
 
-    if features is None or target is None:
-        raise RuntimeError("UCI yanıtında özellikler veya hedef değişken bulunamadı.")
-    if features.shape[0] < 5_000 or features.shape[1] < 10:
+    if not raw_bytes:
+        raise RuntimeError("UCI kaynağından boş bir yanıt alındı.")
+
+    data = pd.read_csv(BytesIO(raw_bytes))
+    if "y" not in data.columns:
+        raise RuntimeError("İndirilen dosyada beklenen `y` hedef sütunu bulunamadı.")
+
+    feature_count = len(data.columns) - 1
+    if len(data) < 5_000 or feature_count < 10:
         raise RuntimeError(
             "İndirilen veri, ödevin asgari boyut koşulunu karşılamıyor: "
-            f"{features.shape[0]} satır, {features.shape[1]} girdi değişkeni."
-        )
-    if target.shape[1] != 1:
-        raise RuntimeError(
-            f"Tek hedef değişken bekleniyordu; bulunan hedef sayısı: {target.shape[1]}"
+            f"{len(data)} satır, {feature_count} girdi değişkeni."
         )
 
-    data = pd.concat([features.reset_index(drop=True), target.reset_index(drop=True)], axis=1)
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    data.to_csv(OUTPUT_PATH, index=False)
+    temporary_path = OUTPUT_PATH.with_suffix(".csv.part")
+    temporary_path.write_bytes(raw_bytes)
+    temporary_path.replace(OUTPUT_PATH)
 
-    print(f"İndirilen veri boyutu: {data.shape[0]:,} satır × {data.shape[1]} sütun")
-    print(f"Hedef değişken: {target.columns[0]}")
+    print(f"UCI veri kümesi: {UCI_DATASET_ID} — Bank Marketing")
+    print(f"Boyut: {data.shape[0]:,} satır × {data.shape[1]} sütun")
+    print(f"Girdi değişkeni sayısı: {feature_count}")
+    print(f"Hedef dağılımı: {data['y'].value_counts(dropna=False).to_dict()}")
+    print(f"Eksik hücre sayısı: {int(data.isna().sum().sum()):,}")
     print(f"Dosya konumu: {OUTPUT_PATH}")
 
 
