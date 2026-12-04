@@ -1,6 +1,8 @@
-# Analiz defterleri
+# Analiz notebook'ları
 
-1. `01_data_audit.ipynb`: UCI'den indirilen özgün `bank-full.csv` dosyasını inceler; veri kalitesi, hedef dağılımı, EDA grafikleri ve tarih sıralı eğitim/test sınırını üretir.
-2. `02_modeling_experiments.ipynb`: eğitim bölümü içinde zaman sıralı CV ile Dummy referansı ve dört modeli karşılaştırır; Random Forest karmaşıklık eğrisi, ablasyon, öğrenme eğrisi ve son test/hata analizini üretir.
+Notebook'ları proje kök dizininden belirtilen sırayla çalıştırın. İlk çalıştırmadan önce `python src/data/download_data.py` komutuyla UCI'den veri dosyasını indirin.
 
-Proje kök dizininden önce `python src/data/download_data.py` çalıştırılmalıdır. Notebook'lardaki dönüşümler sklearn Pipeline içinde tanımlıdır ve rastgelelik tohumu 42'dir. Ham veri repoya eklenmez.
+1. `01_data_audit.ipynb`: veri yapısı ve kalitesi, hedef dağılımı, eğitim/test sınırı ve eğitim verisine dayalı EDA tabloları ile şekilleri üretir.
+2. `02_modeling_experiments.ipynb`: zaman sıralı CV ile Dummy referansını ve dört sınıflandırıcıyı karşılaştırır; hiperparametre doğrulama eğrisi, ablasyon, öğrenme eğrisi, nihai test ölçümleri ve hata incelemesini üretir.
+
+Her iki notebook da çıktıları kendi hücrelerinde gösterir ve `reports/tables/` ile `reports/figures/` altına kaydeder. Rastgelelik tohumu 42 olarak sabitlenmiştir. Ham veri Git'e eklenmez.

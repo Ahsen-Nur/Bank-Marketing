@@ -156,7 +156,7 @@ table([
 ], [2.6*cm, 2.2*cm, 2.6*cm, 2.4*cm, 5.0*cm]),
 P("Tablo 2. Kronolojik satır sırasına göre eğitim-test ayrımı ve hedef oranı. Test diliminde yes oranı eğitimden 20,72 yüzde puan daha yüksektir; bu dönemsel kayma model performansının yorumunu etkiler.", "CaptionTR"),
 P("Bölme sonrasında y hedefi 0/1 koduna çevrilir. Girdilerden y ve duration çıkarılır. Eksik değer gözlenmediğinden imputer eklenmemiştir. Kategorik değişkenlere eğitim katı içinde öğrenilen OneHotEncoder uygulanır; bilinmeyen düzeyler hata vermeden ele alınır. Sayısal değişkenlere RobustScaler uygulanır; ortanca ve çeyrekler arası aralık kullanımı, dağılımlardaki aşırı ölçek farklarına karşı standart ölçeklemeye göre daha dayanıklı bir seçenek sunar."),
-P("pdays için `-1` sentinel değerini doğrudan sürekli gün sayısı gibi kullanmak yanıltıcıdır. Pipeline içindeki özellik mühendisliği, `previously_contacted` adlı bir ikili gösterge üretir ve hiç aranmadı işaretini 0 ile değiştirir. Böylece ‘daha önce aranmadı’ bilgisi gün sayısının büyüklüğünden ayrılır. Bu dönüşüm yalnızca ilgili eğitim katı üzerinde fit edilen pipeline içerisinde uygulanır; çapraz doğrulama/ test verisiyle önceden istatistik öğrenilmez."),
+P("pdays için `-1` sentinel değerini doğrudan sürekli gün sayısı gibi kullanmak yanıltıcıdır. Pipeline içindeki özellik mühendisliği, `previously_contacted` adlı bir ikili gösterge üretir ve hiç aranmadı işaretini 0 ile değiştirir. UCI sözlüğünde campaign mevcut son teması da içerdiğinden, modelleme hattı bu sayaçtan bir azaltarak tahmin anından önceki tamamlanmış temas sayısını kullanır. Böylece ‘daha önce aranmadı’ bilgisi gün sayısının büyüklüğünden ayrılır. Bu dönüşüm yalnızca ilgili eğitim katı üzerinde fit edilen pipeline içerisinde uygulanır; çapraz doğrulama/ test verisiyle önceden istatistik öğrenilmez."),
 P("Tüm ön işlem adımları sklearn Pipeline ve ColumnTransformer içinde tanımlanmıştır. Böylece her CV katında encoder ve scaler yalnızca o katın eğitim alt kümesinde fit edilir. Sabit rastgelelik tohumu 42’dir. Ham veri `.gitignore` ile depodan dışarıda tutulur; `python src/data/download_data.py` ile kaynaktan yeniden indirilebilir.")]
 
 # 5. Modeling
@@ -167,118 +167,121 @@ P("Eğitim verisi üzerinde 4 bölmeli TimeSeriesSplit kullanılmıştır. Bu ya
 P("Birincil sıralama metriği AP’dir. Diğer metrikler aynı çapraz doğrulama tahminlerinden hesaplanmıştır. AP sınıf oranına duyarlı olduğundan fold AP’leri, fold hedef prevalansı ile birlikte yorumlanır. Eşik gerektiren metrikler modelin varsayılan 0,50 karar eşiği ile hesaplanmıştır; karar eşiği uygulamadaki yanlış pozitif ve yanlış negatif maliyetlerine göre yeniden seçilebilir."),
 P("Notebook 02; modelleri, ön işleme alternatiflerini, zaman sıralı CV’yi, karmaşıklık doğrulama eğrisini, ablation deneylerini, öğrenme eğrisini, tek seferlik nihai test değerlendirmesini ve hata analizini uçtan uca içerir. Veri indirme betiği ayrı bir dosyada tutulduğu için veri dosyasını teslim paketine koyma gereği yoktur.")]
 
-# 6. Evaluation
+# 6. Değerlendirme ve 7. Ek analizler — tablolar notebook çıktılarından okunur.
+cv = pd.read_csv(TAB / "cross_validation_comparison.csv")
+cv = cv.sort_values("average_precision ortalama", ascending=False).reset_index(drop=True)
+ablation = pd.read_csv(TAB / "ablation_comparison.csv")
+test_metrics = pd.read_csv(TAB / "test_metrics.csv", index_col=0)["Test sonucu"]
+split = pd.read_csv(TAB / "train_test_split_summary.csv").set_index("Küme")
+confusion = pd.read_csv(TAB / "test_confusion_matrix.csv", index_col=0)
+learning = pd.read_csv(TAB / "learning_curve.csv")
+validation = pd.read_csv(TAB / "validation_curve.csv")
+month_errors = pd.read_csv(TAB / "test_error_by_month.csv", index_col=0)
+numeric_errors = pd.read_csv(TAB / "test_error_numeric_summary.csv", index_col=0)
+feature_importance = pd.read_csv(TAB / "cv_feature_importance.csv", index_col=0)
+
+def tr(value, digits=4):
+    return f"{value:.{digits}f}".replace(".", ",")
+
+best = cv.iloc[0]
+runner_up = cv.iloc[1]
+dummy = cv.loc[cv["Yöntem"].eq("Dummy (prior)")].iloc[0]
+train_rate = split.loc["Eğitim", "Abonelik oranı (yes)"]
+test_rate = split.loc["Test", "Abonelik oranı (yes)"]
+total_fp = int(confusion.loc["Gerçek no", "Tahmin yes"])
+total_fn = int(confusion.loc["Gerçek yes", "Tahmin no"])
+total_tp = int(confusion.loc["Gerçek yes", "Tahmin yes"])
+total_tn = int(confusion.loc["Gerçek no", "Tahmin no"])
+
 story += [PageBreak(), P("6. Değerlendirme ve sonuçlar", "H1TR"),
-P("Tablo 3, temel ayarlardaki yöntemlerin zaman sıralı CV sonuçlarını göstermektedir. Random Forest’ın ortalama AP değeri 0,0942 ile en yüksektir; HistGradientBoosting 0,0911, lojistik regresyon 0,0902 ve karar ağacı 0,0840 değerindedir. Dummy prior 0,0753’tür. En iyi ve ikinci aday arasındaki fark yalnızca yaklaşık 0,0032 iken Random Forest AP standart sapması 0,0595’tir. Bu nedenle küçük sıralama farkı güçlü ve istatistiksel olarak kesin üstünlük kanıtı gibi sunulamaz."),
-table([
-["Yöntem", "AP ort. ± ss", "ROC-AUC", "Dengeli doğruluk", "F1", "Recall"],
-["Random Forest", "0,0942 ± 0,0595", "0,5461", "0,5215", "0,1196", "0,1841"],
-["HistGradientBoosting", "0,0911 ± 0,0525", "0,5506", "0,5280", "0,1394", "0,4928"],
-["Lojistik Regresyon", "0,0902 ± 0,0520", "0,5471", "0,5279", "0,1482", "0,7279"],
-["Karar Ağacı", "0,0840 ± 0,0373", "0,5354", "0,5320", "0,1459", "0,5735"],
-["Dummy (prior)", "0,0753 ± 0,0378", "0,5000", "0,5000", "0,0000", "0,0000"],
+P(f"Dört bölmeli TimeSeriesSplit sonuçlarında en yüksek ortalama AP {best['average_precision ortalama']:.4f} ile {best['Yöntem']} modelindedir. İkinci sıradaki {runner_up['Yöntem']} ile fark {best['average_precision ortalama']-runner_up['average_precision ortalama']:.4f}; birinci modelin kat standart sapması {best['average_precision ss']:.4f} düzeyindedir. Dummy prior AP'si {dummy['average_precision ortalama']:.4f}'tür. Küçük fark ve fold değişkenliği kesin üstünlük iddiasını desteklemez."),
+table([["Yöntem", "AP ort. ± ss", "ROC-AUC", "Dengeli doğruluk", "F1", "Recall"]] + [
+    [r["Yöntem"], f"{r['average_precision ortalama']:.4f} ± {r['average_precision ss']:.4f}", f"{r['roc_auc ortalama']:.4f}", f"{r['balanced_accuracy ortalama']:.4f}", f"{r['f1 ortalama']:.4f}", f"{r['recall ortalama']:.4f}"]
+    for _, r in cv.iterrows()
 ], [3.25*cm, 3.1*cm, 2.0*cm, 2.65*cm, 1.5*cm, 1.5*cm]),
-P("Tablo 3. Eğitim verisindeki 4 zaman sıralı CV katının ortalama performansı. AP birincil seçim ölçütüdür; AP ± ss, katlar arasındaki değişkenliği görünür kılar.", "CaptionTR"),
+P("Tablo 3. Eğitim dilimindeki dört zaman sıralı CV katının ortalaması ve standart sapması. AP birincil seçim ölçütüdür.", "CaptionTR"),
 image(FIG / "cross_validation_model_comparison.png", height=7.0*cm),
-P("Şekil 4. Çapraz doğrulama Average Precision karşılaştırması. Hata çubukları katlar arası standart sapmayı gösterir; dağılımlar örtüştüğü için model seçimi tek başına ortalama AP farkına dayanarak kesin üstünlük iddia etmez.", "CaptionTR"),
-P("Random Forest için max_depth doğrulama eğrisi eğitim verisinde hesaplanmıştır. Derinlik 1’den 20’ye çıktıkça eğitim AP 0,075’ten 0,615’e yükselirken doğrulama AP 0,1037’den yaklaşık 0,0925’e düşmüştür. En yüksek doğrulama ortalaması max_depth=1 değerinde görülmüş, derinlik 2 sonucu 0,1019 ile buna yakındır. Standart sapmalar yüksek olduğundan depth=1 ve depth=2 farkını kesin üstünlük olarak yorumlamıyoruz; daha sığ ağaç daha basit ve genelleme farkı daha küçük olduğu için seçilmiştir.")]
-
-# 6 continued: final test
-story += [PageBreak(), P("6.1. Nihai model ve test kümesi", "H2TR"),
-P("Seçilen model, max_depth=1 olarak sınırlandırılan Random Forest’tır; diğer temel ayarlar korunmuştur. Model tüm eğitim kümesinde tekrar fit edilmiş ve test kümesi yalnızca nihai değerlendirmede kullanılmıştır. Eşik 0,50 olarak sabit tutulmuştur. Test AP 0,4795 ve ROC-AUC 0,7585’tir. Eşik 0,50’de recall %80,92, precision %46,20, F1 0,5882, dengeli doğruluk 0,7271 ve doğruluk 0,6900 bulunmuştur."),
-table([
-["Gerçek \\ Tahmin", "no tahmini", "yes tahmini", "Toplam"],
-["no", "5.170 (TN)", "2.845 (FP)", "8.015"],
-["yes", "576 (FN)", "2.443 (TP)", "3.019"],
-["Toplam", "5.746", "5.288", "11.034"],
-], [4.0*cm, 3.3*cm, 3.3*cm, 2.0*cm]),
-P("Tablo 4. Test kümesi karışıklık matrisi (eşik=0,50). Model ‘yes’ sınıfını yakalamaya eğilimlidir; bunun karşılığı çok sayıda no müşteriyi yes diye işaretlemesidir.", "CaptionTR"),
+P("Şekil 4. Modellerin CV Average Precision sonuçları; hata çubukları fold standart sapmasını gösterir.", "CaptionTR"),
+P(f"Doğrulama eğrisi {best['Yöntem']} modeli için tek karmaşıklık parametresini değiştirmiştir. En yüksek ortalama doğrulama AP {validation.loc[validation['valid_mean'].idxmax(), 'valid_mean']:.4f} değeridir; bu parametre düzeyi eğitim verisindeki CV ile seçilmiştir. Seçim aynı CV düzenini model ailesi karşılaştırması için de kullandığından küçük seçim farklarında iyimserlik olasılığı vardır; test kümesi bağımsız nihai değerlendirme için saklanmıştır."),
+P("6.1. Nihai model ve test kümesi", "H2TR"),
+P(f"Nihai model {best['Yöntem']} olup, CV doğrulama eğrisinde seçilen parametreyle tam eğitim dilimine yeniden uydurulmuştur. Test AP={test_metrics['Average Precision']:.4f}, ROC-AUC={test_metrics['ROC-AUC']:.4f}, dengeli doğruluk={test_metrics['Dengeli doğruluk']:.4f}. Eşik 0,50'de precision={test_metrics['Precision (eşik=0.50)']:.4f}, recall={test_metrics['Recall (eşik=0.50)']:.4f}, F1={test_metrics['F1 (eşik=0.50)']:.4f} ve doğruluk={test_metrics['Doğruluk']:.4f}. Test pozitif oranı %{test_rate*100:.2f}, eğitim oranı %{train_rate*100:.2f}; bu dağılım farkı skorların aktarımını sınırlar."),
+table([["Gerçek \\ Tahmin", "Tahmin no", "Tahmin yes", "Toplam"],
+       ["Gerçek no", f"{total_tn:,} (TN)", f"{total_fp:,} (FP)", f"{total_tn+total_fp:,}"],
+       ["Gerçek yes", f"{total_fn:,} (FN)", f"{total_tp:,} (TP)", f"{total_fn+total_tp:,}"],
+       ["Toplam", f"{total_tn+total_fn:,}", f"{total_fp+total_tp:,}", f"{total_tn+total_fp+total_fn+total_tp:,}"]], [4.0*cm, 3.3*cm, 3.3*cm, 2.0*cm]),
+P("Tablo 4. Nihai test karışıklık matrisi (eşik=0,50).", "CaptionTR"),
 image(FIG / "test_confusion_and_pr_curve.png", height=7.4*cm),
-P("Şekil 5. Test karışıklık matrisi ve precision-recall eğrisi. Kesikli çizgi testteki pozitif sınıf oranını gösterir. Test AP’nin 0,50’ye yakın olması, AP’nin her zaman 0-1 eşiğiyle karar vermediğini; sıralama performansını özetlediğini belirtir.", "CaptionTR"),
-P("Testte 2.443 pozitif müşterinin 576’sı kaçırılmış, 2.845 negatif müşteri yanlış pozitif sınıflandırılmıştır. Kampanya ekibi daha fazla yanlış alarmı kabul edebiliyorsa yüksek recall yararlı olabilir; ancak bir telefon aramasının maliyeti yüksekse bu eşik operasyonel açıdan pahalıdır. Eşik seçimi için müşteri başına çağrı maliyeti, yanlış kaçırılan abonelik değeri ve kapasite gibi bilgiler gerekir; bunlar veri setinde bulunmadığından ekonomik optimum iddia edilmemiştir."),
-P("CV’de en iyi AP 0,0942 iken test AP 0,4795 ve test prevalansı %27,36’dır. Bu iki performans doğrudan aynı dağılımda ölçülmemiştir. Eğitim CV katlarının pozitif oranı en fazla yaklaşık %13,1, testin ise %27,4’tür. Testteki daha yüksek AP, daha kolay bir dönem, farklı örnek bileşimi ve prevalence değişiminin birleşik sonucu olabilir. Dolayısıyla yalnızca test AP’ye bakıp gelecekte aynı başarının sürdürüleceği sonucuna varılamaz.")]
-
-# 7 extension - ablation and curves
-story += [PageBreak(), P("7. Ek analizler", "H1TR"), P("7.1. Ablasyon çalışması", "H2TR"),
-P("Ablasyon analizinde seçilen aynı Random Forest (max_depth=1), aynı 4 katlı TimeSeriesSplit ve aynı AP metriği korunmuştur. Her varyantta tam hattaki tek bir adım çıkarılmış ya da daha basit alternatifi kullanılmıştır. Test kümesi ablation tablosuna dâhil edilmemiştir. Sonuçlar Tablo 5’te verilmiştir."),
-table([
-["Deney", "AP ort. ± ss", "Tam hattan fark"],
-["Tam ön işleme hattı", "0,1037 ± 0,0754", "-"],
-["Sayısal ölçekleme yok", "0,1037 ± 0,0754", "0,0000"],
-["OneHot yerine Ordinal kodlama", "0,0988 ± 0,0666", "-0,0049"],
-["pdays dönüşümü yok", "0,0970 ± 0,0607", "-0,0067"],
-["Sınıf ağırlığı yok", "0,0924 ± 0,0546", "-0,0113"],
+P("Şekil 5. Test karışıklık matrisi ve precision-recall eğrisi. Kesikli çizgi test pozitif oranıdır.", "CaptionTR"),
+P(f"Model {total_tp:,} pozitif müşteriyi doğru yakalarken {total_fn:,} pozitif müşteriyi kaçırmış ve {total_fp:,} negatif müşteriyi yanlış pozitif işaretlemiştir. Test AP'si test pozitif oranı %{test_rate*100:.2f}'nin üzerindedir; buna karşılık ROC-AUC={test_metrics['ROC-AUC']:.3f} sınırlı ayrıştırma gücüne işaret eder. Eşik ancak çağrı kapasitesi ve yanlış pozitif/negatif maliyetleri tanımlanarak eğitim/doğrulama verisinde seçilebilir."),
+P("7. Ek analizler", "H1TR"), P("7.1. Ablasyon çalışması", "H2TR"),
+P("Aynı seçilmiş model, hiperparametre, CV katları ve AP metriği korunmuştur. Her varyantta tek bir ön işleme adımı kaldırılmış veya daha basit bir alternatifle değiştirilmiştir. Test kümesi ablasyona katılmamıştır."),
+table([["Deney", "AP ort. ± ss", "Tam hatta göre fark"]] + [
+    [r["Deney"], f"{r['AP ortalama']:.4f} ± {r['AP ss']:.4f}", f"{r['Tam hatta göre fark']:+.4f}"]
+    for _, r in ablation.iterrows()
 ], [6.0*cm, 4.0*cm, 4.0*cm]),
-P("Tablo 5. Eğitim CV’sindeki ablasyon sonuçları. Değişimler aynı model ve bölme düzeniyle ölçülmüştür; küçük farkların fold değişkenliği ışığında ihtiyatla yorumlanması gerekir.", "CaptionTR"),
-P("En büyük düşüş sınıf ağırlığı kaldırıldığında görülmüştür (AP −0,0113). Bu bulgu, dengesiz hedefte azınlık sınıfını eğitim kaybında daha fazla önemsemenin yarar sağlayabildiğini destekler. `pdays` dönüşümünün çıkarılması 0,0067 AP düşüşüyle ilişkilidir; önceki kampanyayla temas olup olmadığının ayrı özellik olarak sunulması yararlıdır. OneHot yerine Ordinal kodlama AP’yi 0,0049 azaltmıştır; nominal kategorilerde yapay bir sıralama oluşturmanın etkisi bu sonuçla tutarlıdır. Sayısal ölçeklemenin etkisi Random Forest özelinde ölçülebilir biçimde nötrdür; ağaç bölünmeleri birim ölçeğine duyarlı olmadığından bu beklenen bir sonuçtur."),
-P("Ablasyon farkları kat standart sapmalarından küçüktür. Dolayısıyla ‘sınıf ağırlığı kesin en iyi adımdır’ gibi istatistiksel bir hüküm çıkarılmaz; bu deney düzeninde en belirgin göreli katkı sınıf ağırlığına aittir. Alternatif veri dönemlerinde bu sıralamanın değişmesi mümkündür."),
-PageBreak(), P("7.2. Öğrenme eğrisi", "H2TR"),
-P("Öğrenme eğrisi, eğitim verisinin yaklaşık %20, %40, %60, %80 ve %100 düzeylerini kullanarak aynı 4 katlı zaman sıralı CV’de oluşturulmuştur. En büyük noktada 6.837 eğitim örneği kullanılmıştır; bunun nedeni TimeSeriesSplit’in ilk katında daha küçük bir eğitim penceresi bulunması ve öğrenme eğrisindeki örnek büyüklüğünün ortak CV düzenine göre belirlenmesidir."),
+P("Tablo 5. Eğitim CV'sinde tam ön işleme hattına göre ablasyon sonuçları.", "CaptionTR"),
+P(f"En büyük AP düşüşü {ablation.loc[ablation['Tam hatta göre fark'].idxmin(), 'Deney']} varyantında ({ablation['Tam hatta göre fark'].min():+.4f}) gözlenmiştir. Kırpma kaldırıldığında fark {ablation.loc[ablation['Deney'].eq('Aykırı değer kırpma yok'), 'Tam hatta göre fark'].iloc[0]:+.4f}; pdays dönüşümü kaldırıldığında {ablation.loc[ablation['Deney'].str.startswith('pdays'), 'Tam hatta göre fark'].iloc[0]:+.4f} olmuştur. Pozitif fark ilgili adımın tam hatta eklenmesinin bu CV düzeninde katkı sağlamadığını gösterir. Tüm farklar fold değişkenliğiyle birlikte yorumlanmalıdır."),
+P("7.2. Öğrenme eğrisi", "H2TR"),
+P(f"Öğrenme eğrisinde eğitim diliminin ilk %80'i büyüyen eğitim havuzu, son %20'si sabit ileri dönem doğrulaması olarak kullanılmıştır. Son nokta havuzun tamamıdır ({int(learning.iloc[-1]['Eğitim örneği']):,} gözlem); sabit doğrulama penceresi nihai test değildir. Doğrulama AP'si %10 noktada {learning.iloc[0]['Doğrulama AP']:.4f}, %100 noktada {learning.iloc[-1]['Doğrulama AP']:.4f} olmuştur. Tek doğrulama döneminde dalgalanma ve hedef oranı değişimi nedeniyle ek verinin gelecekteki performansı kesin artıracağı söylenemez."),
 image(FIG / "learning_curve.png", height=7.0*cm),
-P("Şekil 6. Random Forest için eğitim ve doğrulama AP öğrenme eğrileri. Gölgelendirme katlar arasındaki standart sapmayı gösterir.", "CaptionTR"),
-P("Eğitim AP değerleri 0,048-0,077, doğrulama AP değerleri 0,081-0,098 aralığında dalgalanmıştır. Eğriler monoton biçimde yakınsamamış; doğrulama belirsizliği de büyüktür. Bu yüzden yalnız bu şekle bakıp daha fazla verinin performansı mutlaka artıracağını söylemek mümkün değildir. En güçlü sınırlama, yalnız örnek sayısı değil, ardışık dönemlerde değişen hedef oranı ve sınıf bileşimidir. Daha uzun bir tarih aralığından ek veri ancak zaman dağılımı ve kampanya koşulları temsil edilirse yarar sağlayabilir.")]
-
-# 7 continued validation curve and error analysis
-story += [PageBreak(), P("7.3. Karmaşıklık doğrulama eğrisi", "H2TR"),
-P("Model karmaşıklığı için Random Forest’ın max_depth parametresi 1, 2, 3, 4, 6, 8, 12, 20 ve sınırsız değerlerinde incelenmiştir. Şekil 7, eğitim AP’sinin derinlikle arttığını, doğrulama AP’sinin ise derinlik 1’den sonra genel olarak azaldığını göstermektedir. Derin ağaçlar eğitim penceresini daha iyi ezberlerken geçmiş dönemden sonraki döneme taşınabilir sıralama başarısını iyileştirmemiştir. Bu, daha yüksek karmaşıklıkta aşırı uyum riskine işaret eder. Yüksek fold standart sapmaları nedeniyle en iyi sığ derinliğin belirsizliği de raporda korunmuştur."),
+P("Şekil 6. Sabit ileri dönem doğrulama penceresiyle ölçülen eğitim ve doğrulama AP. AP prevalansa duyarlı olduğundan sınıf oranı farkı yorumlanmalıdır.", "CaptionTR"),
+P("7.3. Karmaşıklık doğrulama eğrisi", "H2TR"),
+P(f"Seçilen modelin karmaşıklık parametresi için doğrulama AP'si {validation['valid_mean'].min():.4f}–{validation['valid_mean'].max():.4f} aralığında değişmiştir. Eğitim AP'si artarken doğrulama AP'sinin plato yapması veya düşmesi daha karmaşık ağacın geçmiş dönem örüntülerine uyum riskini gösterir. Değerler dönem sıralı fold değişkenliğiyle birlikte değerlendirilmelidir."),
 image(FIG / "validation_curve.png", height=8.0*cm),
-P("Şekil 7. max_depth parametresi için eğitim ve doğrulama AP doğrulama eğrisi. Her nokta 4 zaman sıralı eğitim/doğrulama katının ortalamasıdır.", "CaptionTR"),
+P("Şekil 7. Seçilen model için karmaşıklık parametresinin eğitim ve doğrulama AP'sine etkisi.", "CaptionTR"),
 P("7.4. Hata analizi", "H2TR"),
-P("Hata analizi, test kümesindeki son model tahminleriyle yapılmıştır. Karışıklık matrisi 2.845 yanlış pozitif ve 576 yanlış negatif gösterir. Yanlış pozitif sayısı yanlış negatiflerin yaklaşık 4,9 katıdır. Bu nedenle model, yes sınıfında recall’ı yükseltirken no müşterilere gereğinden fazla yes etiketi vermektedir."),
 image(FIG / "test_error_by_month.png", height=6.5*cm),
-P("Şekil 8. Test hatalarının ay gruplarına göre oranı. Aylara ait dönemler veri setinde birden fazla yıl içerebilir; CSV’de yıl damgası olmadığı için grafik yalnız ay etiketine göre gruplar.", "CaptionTR"),
-P("Somut bulgu 1 - dönem etkisi: Test diliminde Mayıs kayıtlarının yes oranı %11,48 ve hata oranı %13,15’tir. Buna karşılık Ağustos’ta yes oranı %38,76, hata oranı %57,36; Ekim’de yes oranı %41,64, hata oranı %54,71’dir. Ay bazındaki tahmin hatası, modelin aynı biçimde her döneme taşınmadığını gösterir. Bu fark, tek başına ayın nedensel etkisi olarak yorumlanmamalıdır."),
-P("Somut bulgu 2 - hata tipi ve temas özelliği: Yanlış pozitif müşterilerde `pdays` medyanı 17 ve önceki kampanya temas sayısı medyanı 1’dir; doğru tahmin grubunda bu değerler sırasıyla −1 ve 0’dır. Önceki temas bilgisi modelin abonelik eğilimini yükseltmesine katkı verse de, önceki temaslı bazı müşteriler gerçek aboneliğe dönüşmemiştir. Yanlış pozitifler kampanya temas sayısı medyanı 1 iken doğru tahminlerde 2’dir; bu fark sınıf/ay bileşimiyle karışmış olabilir."),
-P("Somut bulgu 3 - iletişim bilgisinin bilinmemesi: `contact=unknown` oranı yanlış negatiflerde %5,03, doğru tahminlerde %2,96’dır. Yanlış pozitiflerde yalnızca %0,04’tür. Bu, iletişim kanalı bilinmeyen az sayıdaki pozitif müşterilerin önemli bir kısmının kaçırılabileceğini düşündürür. Oranlar betimseldir ve alt grupların toplam kayıt sayısı dikkate alınmalıdır."),
-P("Somut bulgu 4 - yanlış pozitif profilinin sayısal özelliği: Balance medyanı yanlış pozitiflerde 980, doğru tahminlerde 458’dir. Ancak medyan farkı, tek başına müşteri bakiyesinin tahmini artırdığına dair nedensel yorum sağlamaz. Ayrıca test diliminde pozitif oranı eğitimden çok daha yüksek olduğundan, grup medyanları dönem farklılığından etkilenebilir."),
-P("Bu bulgular ışığında öneriler: karar eşiği, yanlış arama maliyeti ve hedeflenen kapasiteye göre yalnız eğitim verisinde seçilmeli; düzenli olarak dönem bazında kalibrasyon ve performans takibi yapılmalı; daha güncel kampanya özellikleri ve tam zaman damgası toplanmalı; `unknown` düzeyi ve önceki temas bilgisi için alt grup recall’ı izlenmeli; dönemler arası kaymayı ele almak için yakın dönem verisiyle yeniden eğitim/rolling validation denenmelidir. Bu geliştirmeler yeni veri gerektirir ve bu çalışma kapsamında sonuçları ölçülmemiştir.")]
+P("Şekil 8. Test hata oranının ay etiketine göre dağılımı. Yıl damgası bulunmadığından aynı ay adı farklı dönemleri birleştirebilir.", "CaptionTR")]
 
-# 8 choices rationale
+worst_month = month_errors["hata_oranı"].idxmax()
+best_month = month_errors["hata_oranı"].idxmin()
+fp_balance = numeric_errors.loc["balance", "False Positive"]
+correct_balance = numeric_errors.loc["balance", "Correct"]
+fn_pdays = numeric_errors.loc["pdays", "False Negative"]
+correct_pdays = numeric_errors.loc["pdays", "Correct"]
+story += [
+P(f"Somut bulgu 1 — dönem farkı: en yüksek aylık hata oranı {worst_month} ayında %{month_errors.loc[worst_month, 'hata_oranı']*100:.1f} ({int(month_errors.loc[worst_month, 'kayıt']):,} kayıt); en düşük oran {best_month} ayında %{month_errors.loc[best_month, 'hata_oranı']*100:.1f} ({int(month_errors.loc[best_month, 'kayıt']):,} kayıt). Bu ay gruplarının hedef oranları farklıdır; fark nedensel ay etkisi değildir."),
+P(f"Somut bulgu 2 — hata türü: yanlış pozitif sayısı {total_fp:,}, yanlış negatif sayısı {total_fn:,} olup, model birçok negatif müşteriye yes etiketi vermektedir. Eşik maliyeti/kapasitesi bilinmediğinden bu trade-off'un operasyonel olarak uygunluğu belirlenemez."),
+P(f"Somut bulgu 3 — müşteri profili: yanlış pozitiflerde balance medyanı {fp_balance:.1f}, doğru tahminlerde {correct_balance:.1f}; yanlış negatiflerde pdays medyanı {fn_pdays:.1f}, doğru tahminlerde {correct_pdays:.1f}'dir. Bu betimsel farklar dönem ve müşteri bileşimiyle karışabilir; nedensellik göstermez."),
+P("İyileştirme önerileri: karar eşiğini yalnız eğitim dönemindeki doğrulama tahminlerinde maliyet/kapasite hedefiyle seçmek; tam tarih damgası ve daha güncel kampanya verisi toplamak; dönem bazında AP, recall ve hata oranını izlemek; yakın dönem rolling değerlendirmeyi denemek. Bu öneriler mevcut veriyle ölçülmemiştir.")]
+
+# 8. Seçimlerin gerekçesi ve 9. Sonuç vermeyen/iyileştirmeyen denemeler
 story += [PageBreak(), P("8. Neden bu seçimleri yaptım?", "H1TR"),
-P("Hazır çözümlerle karşılaştırma. Kaggle’daki <i>Bank marketing: the call duration trap</i> çalışması görüşme süresinin arama öncesi tahminde kullanılabilirliğini inceler [7]. Bu çalışmada süreyi dışarıda bırakmak ortak bir tasarım kararıdır. Bu projenin değerlendirme düzeni özgün UCI dosyasındaki kaynak sırasını korur, ileri dönemi bağımsız test olarak ayırır ve eğitimde dört zaman sıralı katla AP üzerinden model seçer. Ön işleme seçeneklerinin katkısı aynı doğrulama düzeninde ölçülür, test hataları da dönem ve müşteri özelliklerine göre incelenir."),
-P("Kırpma ve takvim değişkenleri. Bakiye ve temas sayısı için yüzde 1 ve 99 sınırları yalnızca ilgili eğitim katından öğrenilir. Kırpma negatif bakiyeleri destekler ve dağılımın merkezine dokunmaz. Log dönüşümü denenmemiştir. Ayın sinüs ve kosinüs kodlaması yıl sonu ile yıl başının yakınlığını temsil eder. Ay uzunlukları değiştiğinden ayın günü için sabit 31 günlük döngü varsayılmamıştır."),
-P("Veri seçimi: Bank Marketing, sayısal ve kategorik özellikleri, hedef değişkeni ve yeterli örnek sayısını bir arada sunar. UCI’deki özgün tam kayıtlı sürüm, dersin asgari veri boyutunu rahatlıkla karşılar. Ayrıca ‘unknown’ kategorileri, özel `pdays=-1` işareti ve dengesiz hedef gibi gerçek ön işleme kararları gerektiren konular içerir. Bununla birlikte veri, eski kampanya dönemlerine aittir; sonuçların bugünkü bankacılık ortamına doğrudan taşınması beklenmemelidir."),
-P("Problem tanımı ve duration kararı: Proje, arama öncesi müşteri önceliklendirme olarak tanımlandı. `duration`, UCI veri sözlüğünde mevcut telefon görüşmesinin süresi olarak tanımlanır. Bu alan çağrı bittikten sonra oluştuğu için arama öncesi senaryoda kullanılabilir değildir. Duration’ı çıkarmak, bazı hazır çözümlerde görülebilecek yüksek tahmin başarısı karşılığında yanlış tahmin anı tanımı yapmayı önler. Eğer amaç görüşmenin sonunda abonelik kararını sınıflandırmak olsaydı, problem tanımı farklı kurulmalıydı."),
-P("Kronolojik bölme ve CV: UCI, tam sürümün satırlarının tarihe göre sıralandığını belirtir [1]. Rastgele bölme, eğitim ve testte benzer dönemleri karıştırarak gelecekteki dönem performansını olduğundan iyi gösterebilir. Bu nedenle zaman sırası korundu ve eğitim içinde TimeSeriesSplit kullanıldı [2]. Dezavantajı, bu tasarımda test hedef oranının eğitimden belirgin farklı olması ve CV katlarının değişkenliğinin artmasıdır. Ancak bu fark, modelin gerçek zamanlı kullanımda karşılaşabileceği dağılım kaymasını görünür kılar."),
-P("Metrik: Sınıf oranı %11,70 olduğu ve amaç abone olma eğilimli müşterileri sıralamak olduğu için AP seçildi. ROC-AUC sınıflar arası sıralama bilgisini verir ancak azınlık sınıfındaki precision-recall maliyetini AP kadar doğrudan görünür kılmaz. Doğruluk, negatif çoğunluk nedeniyle ana metrik yapılmadı. Eşik metrikleri ise operasyonel trade-off’u açıklamak için kullanıldı."),
-P("Ön işleme: Eksik veri imputation’ı yapılmadı çünkü kaynak CSV’de null yoktur. `unknown` etiketleri kategorik düzey olarak bırakıldı; imputation gibi yeniden yorumlanmadı. OneHotEncoder nominal değerler arasında yapay sıralama kurmaz; ablation, Ordinal alternatifin AP’yi düşürdüğünü göstermiştir. RobustScaler sayısal değerleri karşılaştırılabilir aralığa getirir; fakat Random Forest için ablation etkisinin nötr olması, ölçeklemenin her algoritmada yararlı varsayılmaması gerektiğini gösterir. `pdays` gösterge dönüşümü alanın sözlük anlamını korur."),
-P("Model seçimi: Lojistik regresyon açıklanabilir ve basit bir doğrusal kıyas noktası, karar ağacı görsel olarak yorumlanabilir tek ağaç, Random Forest ve HistGradientBoosting doğrusal olmayan örüntüler için topluluk modelleridir. Random Forest AP’de ilk sıradadır fakat farklar CV standart sapmalarından küçüktür. Bu yüzden model seçiminin belirsizliği açıkça raporlanır; tek ve kesin ‘kazanan’ iddiası yoktur."),
-P("Sınıf ağırlığı: `balanced` ve `balanced_subsample` ağırlıkları azınlık sınıfının eğitim kaybındaki etkisini artırır. Ablation’da bu adım kaldırılınca AP 0,0113 azalmıştır. Test eşik sonuçlarında recall artışı ile precision düşüşü birlikte görülür; sınıf ağırlığı, uygulama maliyeti bilinmeden tek başına en doğru karar eşiğini belirlemez."),
-P("Tekrar üretilebilirlik: Random state 42 sabitlenmiş, bağımlılıklar requirements.txt içine yazılmış, veri edinme betiği UCI URL’sini açıkça kullanmış ve ham veri Git’e eklenmemiştir. Tablolar ile şekiller notebook hücrelerinde yeniden oluşturulur. UCI kaynağı ve veri indirme biçimi raporda belirtilmiştir.")]
+P("Tahmin anı: hedef, mevcut son temasın ardından oluşur. UCI veri sözlüğünde duration görüşme süresi olarak son temasla ilişkili bir alandır; kampanya tamamlandıktan sonra bilinir. campaign toplamı da son teması içerir. Bu nedenle duration çıkarılmış, campaign sayısından bir azaltılarak yalnızca mevcut temastan önceki tamamlanmış temas sayısı modele verilmiştir. contact, day ve month planlanan temas için arama öncesinde bilinebilir girdiler olarak tutulmuştur."),
+P("Değerlendirme: UCI dosyası kayıtları kronolojik sırada sunar; yıl ve tam zaman damgası olmadığı için kaynak sırası yaklaşık zaman göstergesi kabul edilmiştir. Ay blokları arasında yapılan eğitim/test ayrımı ve TimeSeriesSplit, geleceği geçmişten tahmin etme sorusunu rastgele bölmeden daha doğrudan sınar. Eğitim pozitif oranı %6,64, test oranı %27,36 olduğundan bu tasarım aynı zamanda ciddi dönem dağılımı farkını ortaya çıkarır."),
+P("Metrik ve modeller: azınlık sınıfını sıralama amacı nedeniyle Average Precision birincil ölçüttür. Doğruluk çoğunluk sınıfı nedeniyle tek başına yeterli değildir. Lojistik regresyon doğrusal kıyas, karar ağacı tek ağaç, Random Forest ve HistGradientBoosting doğrusal olmayan topluluk adaylarıdır. Model ailesi CV ortalamasına göre seçilmiş; bu seçimin kesin üstünlük olmadığı fold standart sapmaları ve yakın AP değerleriyle belirtilmiştir."),
+P("Ön işleme: unknown kategorileri sözlük anlamı korunarak kategori düzeyi bırakılmış, boş hücre olmadığı için imputation yapılmamıştır. pdays=-1 göstergesi ayrı modellenmiştir. Nominal değişkenler OneHotEncoder ile kodlanmıştır. Ölçekleme ve kırpma ağaç modelinde beklenen biçimde performansı artırmayabilir; bu nedenle katkılarını ölçmeden evrensel yarar varsayılmamıştır."),
+P("Kaggle'daki Bank Marketing örnekleriyle ortak nokta, arama sonrası bilinen duration alanının arama öncesi tahminde kullanılamayacağıdır [7]. Bu çalışmanın ayırt edici yönü, özgün tam dosyada zaman sırasını koruması, campaign son temas bilgisini tahmin anına göre dönüştürmesi ve dönem kaymasını hata analizine taşımasıdır."),
+PageBreak(), P("9. Denedim, işe yaramadı", "H1TR"),
+P(f"Temel CV karşılaştırmasında {best['Yöntem']} AP={best['average_precision ortalama']:.4f} ile ilk sıradadır; Random Forest AP={cv.loc[cv['Yöntem'].eq('Rastgele Orman'), 'average_precision ortalama'].iloc[0]:.4f}. Fark {best['average_precision ortalama']-cv.loc[cv['Yöntem'].eq('Rastgele Orman'), 'average_precision ortalama'].iloc[0]:.4f} olduğundan Random Forest'ın belirgin biçimde başarısız olduğu söylenemez; bu CV düzeninde en yüksek ortalama AP'yi vermemiştir."),
+P(f"Karmaşıklık eğrisinde seçilen parametre düzeyi {validation.loc[validation['valid_mean'].idxmax(), 'parametre']}; daha karmaşık seçenekler daha yüksek eğitim AP'si sunsa da en iyi doğrulama AP'sini aşamamıştır. Bu, model kapasitesini artırmanın ileri dönem sıralama başarısını otomatik olarak artırmadığını gösterir."),
+P(f"OneHotEncoder yerine OrdinalEncoder kullanımı tam hatta göre {ablation.loc[ablation['Deney'].eq('OneHot yerine Ordinal kodlama'), 'Tam hatta göre fark'].iloc[0]:+.4f} AP değişimi vermiştir. Sayısal kırpma kaldırıldığında değişim {ablation.loc[ablation['Deney'].eq('Aykırı değer kırpma yok'), 'Tam hatta göre fark'].iloc[0]:+.4f}; ölçekleme kaldırıldığında {ablation.loc[ablation['Deney'].eq('Sayısal ölçekleme yok'), 'Tam hatta göre fark'].iloc[0]:+.4f}; pdays dönüşümü kaldırıldığında {ablation.loc[ablation['Deney'].str.startswith('pdays'), 'Tam hatta göre fark'].iloc[0]:+.4f} olmuştur. Bu sonuçlar kırpma/ölçekleme/pdays dönüşümünün bu karar ağacı ve dönem bölmelerinde ölçülebilir AP yararı sağlamadığını gösterir; farklar fold değişkenliğiyle kıyaslanmalıdır."),
+P(f"Sınıf ağırlığını kaldırma {ablation.loc[ablation['Deney'].eq('Sınıf ağırlığı yok'), 'Tam hatta göre fark'].iloc[0]:+.4f} AP değişimi oluşturmuştur. Ablasyon sonucu sınıf ağırlığının göreli katkı sağladığıyla uyumludur; ancak 0,50 eşikli testte precision={test_metrics['Precision (eşik=0.50)']:.3f} ve recall={test_metrics['Recall (eşik=0.50)']:.3f} olduğundan maliyete dayalı eşik seçimi hâlâ gereklidir."),
+P("Öğrenme eğrisi tek bir ileri dönem penceresiyle sınırlıdır ve AP sınıf oranına duyarlıdır. Bu nedenle sonuç vermeyen yaklaşım iddiaları yalnızca gerçekten karşılaştırılan CV/ablasyon/parametre değerleriyle sınırlı tutulmuştur; denenmemiş log dönüşümü, kalibrasyon veya farklı zaman pencereleri yapılmış deney gibi sunulmamıştır.")]
 
-# 9 failed approaches
-story += [PageBreak(), P("9. Denedim, işe yaramadı", "H1TR"),
-P("Bu bölüm, ölçülmemiş denemeleri yapılmış gibi göstermemek için yalnızca notebook’ta gerçekten karşılaştırılan alternatifleri ve seçim dışı kalan yöntemleri açıklar."),
-P("1. Daha derin Random Forest genelleme başarısını artırmadı. max_depth 1’den 20’ye yükselirken eğitim AP’si 0,075’ten 0,615’e çıktı; doğrulama AP’si 0,1037’den 0,0925’e geriledi. Bu kurulumda derinlik artışı eğitim penceresine uyumu güçlendirdi ama sonraki zaman dilimlerini sıralama başarısını artırmadı. Daha karmaşık modelin daha iyi olacağı varsayımı desteklenmedi."),
-P("2. Ordinal kodlama OneHot kodlamanın gerisinde kaldı. Meslek, medeni durum ve iletişim türü gibi sıralı olmayan kategorilere 0, 1, 2 numaraları atamak, modelin bunlar arasında büyüklük/sıra ilişkisi varmış gibi öğrenmesine yol açabilir. CV AP’si 0,1037’den 0,0988’e geriledi. Kategorik kodlama kararının model davranışını etkilediğini gördük."),
-P("3. `pdays` gösterge dönüşümünü kaldırmak performansı azalttı. AP 0,0067 düştü. `-1` değerini sıradan gün sayısı olarak bırakmak, ‘önceden aranmadı’ durumunu açık olarak temsil etmedi. Bu sonuç, veri sözlüğündeki özel kodların teknik olarak işlenmesi gerektiğini gösterdi."),
-P("4. Sınıf ağırlığını kaldırmak en büyük olumsuz farkı oluşturdu. AP 0,0113 azaldı. Bu modelde azınlık sınıfını tamamen normal sıklıkta ele almak, abone olacak müşterilerin sıralanmasını zayıflattı. Öte yandan ağırlık kullanımı çok sayıda yanlış pozitife yol açabildiğinden iş hedefi ile birlikte değerlendirilmelidir."),
-P("5. Lojistik regresyon AP’de en iyi model olmadı, ancak başarısız sayılmaz. CV’de recall ortalaması 0,7279 ile yüksek, AP 0,0902 ve precision ortalaması 0,0839 ile düşüktür. Daha düşük karar eşiği ve yüksek duyarlılık gerektiren tarama senaryosunda tercih edilebilir; fakat burada ana sıralama metriği AP olduğu için son model seçilmedi. HistGradientBoosting de AP bakımından Random Forest’a yakın, ancak en iyi ortalamayı vermedi."),
-P("Ders: tek bir toplam skor, uygulama tercihlerini tamamen belirlemez. Daha geniş arama, kalibrasyon, eşiğe dayalı maliyet optimizasyonu veya farklı dönem stratejileri ek veri ve hesaplama gerektirir. Bu analizler çalışma sınırlarının dışındadır; sonuç vermedi diye değil, mevcut tasarımın yanıtladığı sorunun dışında kaldığı için kapsam dışı bırakılmıştır."),
-P("Not: İlk veri kaynağı incelemesinde UCI arayüzündeki genel API sunumuyla özgün CSV dosyasının farklı kategorik temsilini fark ettik. Proje nihai hâlinde özgün ZIP arşivindeki bank-full.csv kullanır; `unknown` değerleri null’a dönüştürülmez ve `day` alanı ayın günü olarak yorumlanır. Bu bir model deneyi değil, kaynak/doğruluk denetimi düzeltmesidir.")]
-
-# 10 conclusion
+# 10. Sonuç
 story += [PageBreak(), P("10. Sonuç", "H1TR"),
-P("Bu proje, UCI Bank Marketing verisinde arama öncesi özelliklerle vadeli mevduata abone olma tahmini için baştan sona bir sınıflandırma süreci kurmuştur. Veri kaynağı ve sözlüğü doğrulanmış, hedef dengesizliği ve dönemsel oran değişimi EDA’da incelenmiş, veri kronolojik biçimde ayrılmış ve dönüşümler Pipeline içinde eğitim verisine fit edilmiştir. Beş yöntem, dört katlı zaman sıralı CV’de karşılaştırılmıştır."),
-P("CV’de Random Forest temel ayarlarla AP 0,0942 ile ilk sıradadır, fakat fold standart sapması 0,0595 ve en yakın adayla farkı küçüktür. Derinlik doğrulama eğrisi sığ ağaçların bu zaman sıralı tasarımda daha iyi ortalama AP verdiğini gösterir. max_depth=1 ile nihai model test AP 0,4795, ROC-AUC 0,7585 ve recall 0,8092 elde etmiştir. Ancak test pozitif oranı %27,36 iken eğitim pozitif oranı %6,64’tür. Bu dağılım kayması, test skorunu eğitim CV sonucundan çok daha yüksek göstermiş olabilir; performansın yeni bir tarihte aynı kalacağı garanti değildir."),
-P("Modelin güçlü yanı, test dönemindeki evet müşterilerinin %80,9’unu yakalamasıdır. Zayıf yanı, 2.845 yanlış pozitif ile önemli sayıda hayır müşterisini de evet diye işaretlemesi; dönemlere göre hata oranının ciddi biçimde değişmesi ve verinin tam tarih damgası taşımamasıdır. Ablation’da sınıf ağırlığı, pdays dönüşümü ve OneHot kodlama olumlu göreli katkı göstermiş; sayısal ölçekleme Random Forest için nötr kalmıştır."),
-P("Sonraki adım olarak daha güncel verilerle rolling/forward validation, tam tarih bilgisiyle ay-yıl bazlı performans izlemesi, olasılık kalibrasyonu ve iş maliyetine göre eşik seçimi önerilir. Uygulama öncesi güncel kampanya verisinde bağımsız değerlendirme gerekir. Bu rapor, mevcut tarihsel veri üzerinde akademik modelleme çalışmasıdır; bir banka için üretim kararı önerisi değildir."),
-P("Bu çalışmanın tekrar üretilebilir kodu GitHub deposunda yer alır. Rapor tesliminden önce öğrenci numarası kapak sayfasına eklenmeli, tüm şekil ve tablo numaraları metinde kontrol edilmeli ve AI kullanım beyanı öğrencinin gerçek çalışma süreciyle uyumlu olacak biçimde gözden geçirilmelidir.")]
+P(f"UCI Bank Marketing verisinde arama öncesi özelliklerle abonelik tahmini için veri kaynağı denetlenmiş, zaman sıralı eğitim/test tasarımı kurulmuş, dönüşümler pipeline içinde uygulanmış ve beş yöntem CV'de karşılaştırılmıştır. Nihai CV seçimi {best['Yöntem']} modelidir; ortalama AP {best['average_precision ortalama']:.4f} ± {best['average_precision ss']:.4f}, Dummy referansı {dummy['average_precision ortalama']:.4f} AP'dir. Yakın sonuçlar ve kat değişkenliği model seçiminin belirsizliğini gösterir."),
+P(f"Test döneminde AP={test_metrics['Average Precision']:.4f}, ROC-AUC={test_metrics['ROC-AUC']:.4f}, recall={test_metrics['Recall (eşik=0.50)']:.4f}, precision={test_metrics['Precision (eşik=0.50)']:.4f} elde edilmiştir. Test pozitif oranının %{test_rate*100:.2f} olması eğitimdeki %{train_rate*100:.2f} oranından belirgin biçimde farklıdır. Model testte {total_fp:,} yanlış pozitif ve {total_fn:,} yanlış negatif üretmiştir; eşik/kapasite tercihi iş maliyetleri bilinmeden optimize edilemez."),
+P("Ablasyonda Ordinal kodlama ve sınıf ağırlığını kaldırma AP'yi düşürmüş; kırpma, ölçekleme ve pdays dönüşümünün kaldırılması bu çalışmanın fold ortalamalarında AP'yi az miktarda artırmıştır. Farklar kat belirsizliğiyle aynı büyüklük mertebesindedir; sonuçlar yalnızca mevcut veri ve bölme düzeni için geçerlidir. Hata oranları ay grupları arasında değişmiş, bazı müşteri özellikleri hata türleriyle birlikte farklılaşmıştır; bu ilişkiler nedensel değildir."),
+P("Sonraki çalışma için güncel kampanya verisi ve tam tarih damgası, rolling ileri dönem doğrulaması, kalibrasyon ve maliyet/kapasiteye göre eşik seçimi önerilir. Bu analiz tarihsel veri üzerinde akademik bir sınıflandırma çalışmasıdır; üretim performansını garanti etmez."),
+P("Rapor sonuçları, notebook çıktılarıyla eşleştirilmelidir. Öğrenci numarası ve gerçek AI kullanım beyanı teslimden önce tamamlanmalıdır.")]
 
 # 11 AI declaration
 story += [PageBreak(), P("11. Yapay zekâ araçları kullanım beyanı", "H1TR"),
 P("Bu çalışmanın hazırlanmasında OpenAI ChatGPT içindeki Codex kullanılmıştır. Araç; UCI veri kaynağının ve özgün CSV sürümünün incelenmesi, proje deposu/klasör yapısının düzenlenmesi, Python notebook ve indirme betiği taslağının oluşturulması, analiz kodunun gözden geçirilmesi, hata ayıklama, sonuç tablolarının ve grafiklerin üretilmesi, rapor metninin yapılandırılması ve Türkçe anlatımın düzenlenmesi adımlarında kullanılmıştır."),
+P("Bu son revizyonda Codex, tahmin anı ve özellik sızıntısı denetimi, campaign değişkeninin zamana uygun dönüşümü, notebook ve README açıklamalarının düzenlenmesi, analiz hücrelerinin çalıştırılması, tabloların/grafiklerin yeniden üretilmesi ve sonuçlara dayalı teknik yorumların yazılması için kullanılmıştır. Önceki çalışma aşamalarında yapılan kullanım, bu beyanın son hâlinde öğrenci tarafından ayrıca doğrulanmalıdır."),
 P("Veri, kod ve sonuçlar teslim edilecek notebook ile yeniden üretilebilir şekilde tutulmuştur. Bu beyan, yapay zekâ desteğini gizlemez. Öğrenci, teslim öncesi her kod hücresini ve yorumu çalıştırıp doğrulamak, rapordaki bulguların kod çıktılarıyla eşleşmesini kontrol etmek, ders kurallarına uygunluğu değerlendirmek ve nihai içeriğin sorumluluğunu üstlenmekle yükümlüdür. Yapay zekâ aracı bağımsız bir yazar veya akademik kaynak olarak gösterilmemiştir; araç kullanımı kaynakçada değil bu bölümde açıklanmıştır."),
 P("Bu metin, mevcut proje sürecinde yapılan kullanımın doğru bir özeti olarak taslaklanmıştır. Öğrenci farklı bir kullanım yaptıysa veya belirli önerileri uygulamadıysa beyanı teslimden önce gerçeğe uygun hâle getirmelidir.")]
 
 # 12 references
 story += [PageBreak(), P("12. Kaynakça", "H1TR"),
-P("[1] Moro, S., Rita, P. & Cortez, P. (2014). Bank Marketing [Dataset]. UCI Machine Learning Repository. DOI: 10.24432/C5K306. https://doi.org/10.24432/C5K306. Veri seti sayfası: https://archive.ics.uci.edu/dataset/222/bank+marketing (Erişim: 2 Aralık 2026).", "ReferenceTR"),
-P("[2] Scikit-learn Developers. TimeSeriesSplit - scikit-learn documentation. https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html (Erişim: 2 Aralık 2026).", "ReferenceTR"),
-P("[3] Scikit-learn Developers. Model evaluation: quantifying the quality of predictions. https://scikit-learn.org/stable/modules/model_evaluation.html (Erişim: 2 Aralık 2026).", "ReferenceTR"),
-P("[4] Scikit-learn Developers. Validation curves and learning curves. https://scikit-learn.org/stable/modules/learning_curve.html (Erişim: 2 Aralık 2026).", "ReferenceTR"),
+P("[1] Moro, S., Rita, P. & Cortez, P. (2014). Bank Marketing [Dataset]. UCI Machine Learning Repository. DOI: 10.24432/C5K306. https://doi.org/10.24432/C5K306. Veri seti sayfası: https://archive.ics.uci.edu/dataset/222/bank+marketing (Erişim: 5 Aralık 2026).", "ReferenceTR"),
+P("[2] Scikit-learn Developers. TimeSeriesSplit - scikit-learn documentation. https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html (Erişim: 5 Aralık 2026).", "ReferenceTR"),
+P("[3] Scikit-learn Developers. Model evaluation: quantifying the quality of predictions. https://scikit-learn.org/stable/modules/model_evaluation.html (Erişim: 5 Aralık 2026).", "ReferenceTR"),
+P("[4] Scikit-learn Developers. Validation curves and learning curves. https://scikit-learn.org/stable/modules/learning_curve.html (Erişim: 5 Aralık 2026).", "ReferenceTR"),
 P("[5] Moro, S., Cortez, P. & Rita, P. (2014). A data-driven approach to predict the success of bank telemarketing. Decision Support Systems, 62, 22-31. https://doi.org/10.1016/j.dss.2014.03.001.", "ReferenceTR"),
-P("[6] Ahsen Nur. Bank-Marketing proje deposu. Kaynak kod, notebook’lar ve yeniden üretilebilir analiz çıktıları. https://github.com/Ahsen-Nur/Bank-Marketing (Erişim: 2 Aralık 2026).", "ReferenceTR"),
+P("[6] Ahsen Nur. Bank-Marketing proje deposu. Kaynak kod, notebook’lar ve yeniden üretilebilir analiz çıktıları. https://github.com/Ahsen-Nur/Bank-Marketing (Erişim: 5 Aralık 2026).", "ReferenceTR"),
 P("[7] Borysenko, V. Bank marketing: the call duration trap. Kaggle. https://www.kaggle.com/code/volodymyrborysenko/bank-marketing-the-call-duration-trap", "ReferenceTR"),
 Spacer(1, 0.5*cm), P("Ekler", "H1TR"),
 P("Ek A - Dosya yapısı: `src/data/download_data.py` UCI ZIP arşivini indirip özgün `bank-full.csv` dosyasını `data/raw/` altına çıkarır. `notebooks/01_data_audit.ipynb` veri denetimi, EDA ve split özeti üretir. `notebooks/02_modeling_experiments.ipynb` CV karşılaştırması, hiperparametre doğrulama eğrisi, ablation, öğrenme eğrisi, test değerlendirmesi ve hata analizini üretir. `reports/figures/` şekilleri, `reports/tables/` tabloları içerir. Ham veri dosyası `.gitignore` ile dışarıda bırakılır."),

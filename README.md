@@ -1,42 +1,27 @@
 # Bank Marketing — BYM447 Makine Öğrenmesi Projesi
 
-Bu depo, BYM447 dersi kapsamında UCI Bank Marketing veri seti üzerinde yürütülen bireysel makine öğrenmesi projesini içerir.
+Bu depo, UCI Bank Marketing verisinde vadeli mevduat aboneliğini sınıflandırmak için hazırlanan analiz akışını içerir. Veri edinme betiği, iki notebook ve analiz çıktıları proje kökünde çalıştırılmak üzere düzenlenmiştir.
 
-## Problem
+## Problem ve tahmin anı
 
-Portekiz'deki bir bankanın telefonla pazarlama kampanyasında, bir müşterinin vadeli mevduat aboneliği (`y`) yapıp yapmayacağını tahmin etmek. Operasyonel senaryo, tahmini mevcut telefon görüşmesinin sonucu bilinmeden önce üretmektir. Görüşme süresi (`duration`) arama sürerken oluştuğu ve tamamlandığında hedef sonucu öğrenilmiş olacağı için ana modelleme hattına alınmayacaktır.
+Amaç, müşterinin mevcut telefon görüşmesi tamamlandığında vadeli mevduata abone olup olmadığını (`y`) tahmin etmektir. UCI veri sözlüğünde `duration` mevcut görüşmenin süresidir ve arama bittikten sonra bilinir; bu nedenle modele alınmaz. `campaign` değişkeni son görüşmeyi de içerdiğinden, özellik hattı bu sayıdan bir çıkararak tahmin anından önce tamamlanmış görüşme sayısını temsil eder. `contact`, `day` ve `month` planlanan mevcut temasın önceden bilinen koşulları olarak kullanılır.
 
-## Veri seti 
+## Veri kaynağı
 
-- Kaynak: [UCI Machine Learning Repository — Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing)
-- UCI veri kümesi kimliği: `222`; resmî CSV: `https://archive.ics.uci.edu/static/public/222/data.csv`
-- 2 Aralık 2026'da indirilen CSV: 45.211 satır, 16 girdi değişkeni ve `y` hedefi.
-- Sayısal ve kategorik değişkenler birlikte bulunur.
-- Hedef dağılımı: `no` 39.922 (%88,30), `yes` 5.289 (%11,70); sınıf dengesizliği ön işleme ve metrik seçiminde dikkate alınacaktır.
-- İndirilen CSV'de 52.124 eksik hücre görüldü (toplam hücrelerin yaklaşık %6,78'i): `poutcome` 36.959, `contact` 13.020, `education` 1.857, `job` 288.
-- Veri sayfasının özet alanı eksik değer olmadığını belirtirken UCI API metadatası ve indirilen CSV eksik değer bulunduğunu gösteriyor. Bu tutarsızlık raporda kaynak/veri sınırlılığı olarak not edilecek; analiz ham CSV'deki değerlere göre yürütülecek.
-- `pdays=-1`, önceki kampanyada müşteriye daha önce ulaşılmadığını belirten özel bir değerdir; doğrudan eksik değer gibi ele alınmayacaktır.
-- UCI'nin değişken açıklaması `duration` için açık veri sızıntısı uyarısı yapar.
-
-Ham veri Git'e eklenmez. `src/data/download_data.py` resmî UCI CSV'sini HTTPS üzerinden indirip `data/raw/bank_marketing.csv` konumuna kaydeder.
+- Veri kümesi: [UCI Machine Learning Repository — Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing), kayıt kimliği 222.
+- Kaynak arşiv: `https://archive.ics.uci.edu/static/public/222/bank+marketing.zip`.
+- Kullanılan dosya: arşivden çıkarılan özgün `bank-full.csv` (45.211 gözlem, 16 girdi değişkeni ve hedef `y`).
+- Sayısal ve kategorik değişkenler birlikte yer alır. Hedef sınıfı `yes` 5.289 (%11,70), `no` 39.922 (%88,30) kayıttır.
+- CSV'de boş hücre bulunmaz. `unknown` değerleri ayrı kategorilerdir; `pdays=-1` önceki kampanyada temas olmadığını belirten özel koddur.
+- Ham veri depoya eklenmez. `python src/data/download_data.py` ile UCI arşivinden `data/raw/bank-full.csv` oluşturulur.
 
 ## Değerlendirme tasarımı
 
-UCI kaynağı veri kayıtlarını tarihe göre sıralı tanımlar. İndirilen CSV'de aylar artan takvim sırasındaki bloklar hâlinde ilerliyor ve her blokta gün değeri geriye gitmiyor. Yıl bilgisi dosyada bulunmadığından gerçek tarih yeniden oluşturulamaz; bu nedenle kaynak satır sırası zamanın yaklaşık göstergesi olarak kullanılacak ve bu sınırlılık raporda belirtilecektir.
+UCI, tam veri dosyasındaki kayıtların tarih sırasına göre düzenlendiğini bildirir. Dosyada tam tarih ve yıl bulunmadığından gerçek zaman damgası yeniden oluşturulamaz. Analiz, kaynak sırasını koruyup yaklaşık %80 noktasına en yakın ay bloğu başlangıcından eğitim/test ayrımı yapar. Test dönemindeki hedef oranı eğitimden farklı olabileceği için bu fark performans yorumunda ayrıca raporlanır. Model seçimi ve ablasyon yalnızca eğitim dilimindeki dört bölmeli `TimeSeriesSplit` ile yapılır; test dilimi nihai değerlendirmeye ayrılır.
 
-İlk denetimde satırların ilk %80'i eğitim, son %20'si test olarak ayrıldığında hedef oranları sırasıyla %6,73 ve %31,58 çıktı. Bu belirgin dağılım kayması test sonuçlarının yorumunda açıkça ele alınacaktır. Nihai bölme/doğrulama düzeni, veri sırası ve sınıf sayıları yeniden kontrol edildikten sonra sabitlenecektir.
+Birincil sıralama ölçütü Average Precision'dır. Sınıf dengesizliği nedeniyle doğruluk tek başına yeterli değildir; ROC-AUC, dengeli doğruluk, precision, recall ve F1 tamamlayıcı ölçütler olarak raporlanır. Sonuçlar yeni banka kampanyalarına doğrudan genellenebilir kabul edilmez.
 
-## Çalışma planı
-
-1. Veri kaynağını sabitleme ve veri kalite denetimi
-2. Ön işleme başlamadan eğitim/test ayrımı ve doğrulama düzenini belirleme
-3. EDA ve veri ön işleme hattı
-4. Basit referans model ve en az dört farklı model
-5. Çapraz doğrulama ile model/hiperparametre karşılaştırması; test kümesini yalnızca nihai değerlendirmede kullanma
-6. Ablasyon, öğrenme ve doğrulama eğrileri, test hatalarının analizi
-7. Sonuçları kodla yeniden üretilebilir Türkçe PDF raporuna aktarma
-
-## Kurulum
+## Çalıştırma sırası
 
 Python 3.11 veya üstü önerilir.
 
@@ -45,16 +30,19 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python src/data/download_data.py
+jupyter lab
 ```
 
-Analizler `notebooks/` altında, veri edinme kodu `src/` altında tutulur. Sonuç görselleri `reports/figures/`, tablolar `reports/tables/` altında saklanır.
+Notebook'ları sırayla çalıştırın:
 
-## Tekrarlanabilirlik ve veri politikası
+1. `notebooks/01_data_audit.ipynb`: veri denetimi, eğitim/test sınırı ve yalnız eğitim bölümünde EDA.
+2. `notebooks/02_modeling_experiments.ipynb`: ön işleme hattı, referans ve dört model, CV, doğrulama/öğrenme eğrileri, ablasyon ve nihai test hata analizi.
 
-- Rastgelelik içeren tüm adımlarda sabit `random_state` kullanılacaktır.
-- Ön işleme adımları yalnızca eğitim verisi üzerinde öğrenilecek ve doğrulama/teste pipeline aracılığıyla uygulanacaktır.
-- Ham veri Git'e eklenmez; kaynak ve indirme kodu bu depoda bulunur.
-- Henüz hesaplanmamış model sonuçları performans iddiası olarak sunulmaz.
+Notebook çalıştırmaları tablo ve şekilleri `reports/tables/` ile `reports/figures/` altına yazar. Ham veri `.gitignore` tarafından dışlanır.
+
+## Tekrarlanabilirlik
+
+Rastgelelik tohumu 42'dir. Dönüşüm parametreleri pipeline içinde her eğitim katında öğrenilir. `requirements.txt` asgari kütüphane sürümlerini belirtir; farklı ortamlar arasında birebir aynı sonuç gerektiğinde Python ve paket sürümleri de kilitlenmelidir. Notebook çıktıları, kodun son çalıştırmasına ait olmalıdır.
 
 ## Atıf
 

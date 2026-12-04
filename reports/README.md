@@ -1,8 +1,7 @@
-# Rapor çıktıları
+# Analiz çıktıları
 
-- `pdf/AhsenNur_BYM447_taslak.pdf`: rapor taslağı; öğrenci numarası bekleniyor.
-- `figures/`: veri denetimi, model karşılaştırması, ablation/öğrenme/doğrulama ve hata analizinde kullanılan şekiller.
-- `tables/`: veri özeti, çapraz doğrulama, ablation ve test hata tabloları.
-- `build_report.py`: bu çalışma ortamında PDF taslağını oluşturan betik.
+- `figures/`: notebook'ların ürettiği EDA, model karşılaştırması, eğri ve hata analizi grafikleri.
+- `tables/`: veri kalitesi, eğitim/test özeti, CV, ablasyon, öğrenme/doğrulama eğrisi ve hata tabloları.
+- `build_report.py`: güncel CSV sonuçlarını ve şekilleri okuyarak PDF rapor taslağı oluşturan betik. PDF teslim dosyası bu çalışmanın kapsamı dışındadır; bu nedenle burada üretilmemiştir.
 
-Rapor 10-20 sayfa gövde koşulunu karşılayacak biçimde hazırlanmıştır. Kapak bilgileri, yazı tipi ve beyanlar teslim öncesi gözden geçirilmelidir. Şekil ve tablolar metin içinde numaralandırılıp anılmıştır. Sonuç tabloları ve grafikler analiz notebook'larından yeniden üretilebilir.
+Notebook'ları çalıştırdıktan sonra tablolar, şekiller ve rapor betiği aynı analiz çalıştırmasının sonuçlarını kullanır. Rapor taslağındaki kapak bilgileri ve AI beyanı teslim öncesi kullanıcı tarafından doğrulanmalıdır.
