@@ -7,5 +7,5 @@ age,job,marital,education,contact,month,campaign,pdays,previous,actual,predicted
 47,admin.,married,unknown,cellular,feb,0,203,1,0,1,0.9761279701413201,False Positive
 66,retired,married,primary,cellular,apr,0,182,1,0,1,0.9761279701413201,False Positive
 25,student,single,secondary,cellular,feb,0,187,2,0,1,0.9761279701413201,False Positive
-52,technician,married,secondary,telephone,oct,0,-1,0,0,1,0.9737233405558192,False Positive
-46,admin.,married,secondary,cellular,oct,0,430,1,0,1,0.9737233405558192,False Positive
+52,technician,married,secondary,telephone,oct,0,-1,0,0,1,0.9737233405558191,False Positive
+46,admin.,married,secondary,cellular,oct,0,430,1,0,1,0.9737233405558191,False Positive

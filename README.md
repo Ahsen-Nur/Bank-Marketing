@@ -50,6 +50,8 @@ Paylaşılan beş Kaggle notebook'u 41.188 satırlı, `day_of_week` ve makroekon
 
 Projenin farkı, mevcut temas başlamadan önceki tahmin senaryosunu açıkça tanımlaması (`duration` çıkarılır, `campaign-1` kullanılır), model seçimini eğitim verisinde zaman sıralı CV ile yapması, AP'yi birincil metrik olarak raporlaması ve ablasyon ile dönemsel test hatası analizlerini aynı akışta birleştirmesidir. Bu, yeni algoritma veya nedensel etki iddiası değildir. Hücre bazlı karşılaştırma ve kaynak sınırlamaları için [`reports/related_work_review.md`](reports/related_work_review.md) dosyasına bakın.
 
+Model iyileştirme denemesinde 12 derinlik/yaprak büyüklüğü birleşimi aynı zaman sıralı CV ile tarandı; en iyi birleşim mevcut `max_depth=8`, `min_samples_leaf=40` ayarını değiştirmedi. Karar eşiği, eğitim içi CV'de ortalama dengeli doğruluğa göre 0,62 seçildi. Bu eşik test accuracy değerini 0,517'den 0,661'e yükseltti; recall 0,591'den 0,338'e düştü. Tüm müşterilere `no` demek testte 0,726 accuracy verse de recall sıfırdır. Bu nedenle yalnız accuracy artışı model başarısı olarak sunulmaz. Eşik ve budama çıktıları notebook içinde kayıtlıdır; ayrıca `reports/tables/threshold_test_comparison.csv` ve `reports/tables/pruning_search.csv` dosyalarına yazılır.
+
 ## Atıf
 
 Moro, S., Rita, P., & Cortez, P. (2014). *Bank Marketing* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5K306.
