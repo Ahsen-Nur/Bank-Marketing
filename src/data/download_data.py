@@ -1,4 +1,4 @@
-"""Download the original full Bank Marketing CSV from the official UCI archive."""
+"""UCI arşivindeki özgün Bank Marketing tam veri dosyasını indirir."""
 
 from io import BytesIO
 from pathlib import Path
@@ -37,18 +37,27 @@ def main() -> None:
             "İndirilen veri, ödevin asgari boyut koşulunu karşılamıyor: "
             f"{len(data)} satır, {len(data.columns) - 1} girdi değişkeni."
         )
+    if not (data.select_dtypes(include="number").shape[1] and data.select_dtypes(exclude="number").shape[1]):
+        raise RuntimeError("Veri kümesinde hem sayısal hem kategorik değişken bulunmalıdır.")
+    if data["y"].nunique(dropna=False) < 2:
+        raise RuntimeError("Sınıflandırma hedefi en az iki sınıf içermelidir.")
 
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = OUTPUT_PATH.with_suffix(".csv.part")
     temporary_path.write_bytes(csv_bytes)
     temporary_path.replace(OUTPUT_PATH)
 
-    print(f"UCI veri kümesi: {UCI_DATASET_ID} — Bank Marketing, özgün bank-full.csv")
-    print(f"Boyut: {data.shape[0]:,} satır × {data.shape[1]} sütun")
+    target_counts = data["y"].value_counts(dropna=False).sort_index()
+    target_summary = ", ".join(
+        f"{label}: {count:,} (%{count / len(data) * 100:.2f})"
+        for label, count in target_counts.items()
+    )
+    print(f"Veri kaynağı: UCI Bank Marketing (kayıt no. {UCI_DATASET_ID})")
+    print(f"Kullanılan dosya: özgün bank-full.csv; boyut: {data.shape[0]:,} gözlem × {data.shape[1]} değişken (hedef dâhil)")
     print(f"Girdi değişkeni sayısı: {len(data.columns) - 1}")
-    print(f"Hedef dağılımı: {data['y'].value_counts(dropna=False).to_dict()}")
-    print(f"Eksik hücre sayısı: {int(data.isna().sum().sum()):,}")
-    print(f"Dosya konumu: {OUTPUT_PATH}")
+    print(f"Hedef sınıf dağılımı: {target_summary}")
+    print(f"Boş hücre sayısı: {int(data.isna().sum().sum()):,}")
+    print(f"Yerel veri dosyası: {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":
