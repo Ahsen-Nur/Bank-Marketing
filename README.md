@@ -44,6 +44,12 @@ Notebook çalıştırmaları tablo ve şekilleri `reports/tables/` ile `reports/
 
 Rastgelelik tohumu 42'dir. Dönüşüm parametreleri pipeline içinde her eğitim katında öğrenilir. `requirements.txt` asgari kütüphane sürümlerini belirtir; farklı ortamlar arasında birebir aynı sonuç gerektiğinde Python ve paket sürümleri de kilitlenmelidir. Notebook çıktıları, kodun son çalıştırmasına ait olmalıdır.
 
+## İlgili hazır çözümlerden farkı
+
+Paylaşılan beş Kaggle notebook'u 41.188 satırlı, `day_of_week` ve makroekonomik alanlar içeren `bank-additional` türevini kullanıyor; bu proje 45.211 satırlı özgün `bank-full.csv` sürümünü inceliyor. Bu nedenle kaynak çalışmaların metrikleriyle sayısal model üstünlüğü kıyası yapılmıyor. Kaggle örneklerinden biri de kronolojik dış test kullandığından, bu tasarım tek başına özgün katkı olarak sunulmuyor.
+
+Projenin farkı, mevcut temas başlamadan önceki tahmin senaryosunu açıkça tanımlaması (`duration` çıkarılır, `campaign-1` kullanılır), model seçimini eğitim verisinde zaman sıralı CV ile yapması, AP'yi birincil metrik olarak raporlaması ve ablasyon ile dönemsel test hatası analizlerini aynı akışta birleştirmesidir. Bu, yeni algoritma veya nedensel etki iddiası değildir. Hücre bazlı karşılaştırma ve kaynak sınırlamaları için [`reports/related_work_review.md`](reports/related_work_review.md) dosyasına bakın.
+
 ## Atıf
 
 Moro, S., Rita, P., & Cortez, P. (2014). *Bank Marketing* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5K306.
