@@ -22,3 +22,6 @@ data/processed/*
 .DS_Store
 .idea/
 .vscode/
+
+# Personal submission artifacts (PDF/ZIP may contain student identity)
+/output/
