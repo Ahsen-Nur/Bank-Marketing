@@ -12,6 +12,8 @@ Bununla birlikte, model için önemli olabilecek bazı açıklayıcı bilgiler k
 
 ## Deneylerin sonuçları
 
+Karar eşiği, model seçimi için kullanılan eğitim içi dört `TimeSeriesSplit` doğrulama katının dışına çıkmadan belirlenmiştir. `0,05` ile `0,99` arasındaki eşikler `0,01` aralıkla denenmiş, ayrıca `0`, `0,50` ve `1` sınırları eklenmiştir. Her aday için her doğrulama katında dengeli doğruluk hesaplanmış ve dört katın ortalaması alınmıştır. Dengeli doğruluk, pozitif sınıf recall'ı ile negatif sınıf özgüllüğünün aritmetik ortalamasıdır; bu nedenle çoğunluk sınıfının yüksek oranı seçimi tek başına yönlendirmez. En yüksek ortalama `0,62` eşiğinde elde edilmiştir (`0,5389`). Nihai test bu seçimde kullanılmamış, seçilen eşik yalnızca test aşamasında değerlendirilmiştir.
+
 | Deneme | Ölçülen sonuç | Teknik yorum |
 |---|---:|---|
 | Beş yöntemin aynı CV düzeninde karşılaştırılması | Karar ağacı AP `0,0935 ± 0,0564`; Dummy AP `0,0753`; fark `+0,0182` | Ortalama AP artışı vardır. Ancak karar ağacının katlar arası standart sapması ortalama farktan büyüktür; sonuç güçlü/kararlı üstünlük kanıtı değildir. İkinci sıradaki modelle fark da yalnız `0,0049` düzeyindedir. |

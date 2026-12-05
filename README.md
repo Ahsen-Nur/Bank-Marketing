@@ -46,7 +46,7 @@ Rastgelelik tohumu 42'dir. Dönüşüm parametreleri pipeline içinde her eğiti
 
 ## İlgili hazır çözümlerden farkı
 
-İncelenen çalışmalar Bank Marketing ailesinin farklı sürümlerini kullanır. Paylaşılan Kaggle notebook'larında 41.188 × 20 boyutlu, `day_of_week` ve makroekonomik göstergeler içeren bank-additional-kökenli varyantlar görülür; bu proje UCI arşivindeki 45.211 satırlı `bank-full.csv` dosyasını kullanır. Veri sürümleri, alanlar ve değerlendirme tasarımları farklı olduğundan skorlar doğrudan karşılaştırılmamıştır. Hücre bazlı kaynak incelemesi [`reports/related_work_review.md`](reports/related_work_review.md) dosyasındadır.
+İncelenen çalışmalar Bank Marketing ailesinin farklı sürümlerini kullanır. Paylaşılan Kaggle notebook'larında 41.188 × 20 boyutlu, `day_of_week` ve makroekonomik göstergeler içeren bank-additional-kökenli varyantlar görülür; bu proje UCI arşivindeki 45.211 satırlı `bank-full.csv` dosyasını kullanır. Veri sürümleri, alanlar ve değerlendirme tasarımları farklı olduğundan skorlar doğrudan karşılaştırılmamıştır. Genel farklar ve kaynakça [`reports/project_differences.md`](reports/project_differences.md) dosyasındadır.
 
 Hazır çalışmalarda keşifsel grup karşılaştırmaları ve farklı modelleme düzenleri bulunur; örneklerden biri kronolojik dış test de kullanır. Bu projede arama öncesi tahmin anı tanımlanmış, görüşme sonrası bilinen `duration` çıkarılmış, mevcut aramayı içeren `campaign` alanı önceki tamamlanmış temas sayısına dönüştürülmüş, model seçimi zaman sıralı CV ile yürütülmüş ve AP öncelikli ölçüt olarak raporlanmıştır. Kontrollü ablation ve dönemsel test hata analizi de aynı akışa eklenmiştir. Bu yaklaşım yeni algoritma veya nedensel etki iddiası taşımaz.
 
