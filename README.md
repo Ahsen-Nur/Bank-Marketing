@@ -4,7 +4,7 @@ Bu depo, UCI Bank Marketing verisinde vadeli mevduat aboneliğini sınıflandır
 
 ## Problem ve tahmin anı
 
-Amaç, müşterinin mevcut telefon görüşmesi tamamlandığında vadeli mevduata abone olup olmadığını (`y`) tahmin etmektir. UCI veri sözlüğünde `duration` mevcut görüşmenin süresidir ve arama bittikten sonra bilinir; bu nedenle modele alınmaz. `campaign` değişkeni son görüşmeyi de içerdiğinden, özellik hattı bu sayıdan bir çıkararak tahmin anından önce tamamlanmış görüşme sayısını temsil eder. `contact`, `day` ve `month` planlanan mevcut temasın önceden bilinen koşulları olarak kullanılır.
+Amaç, mevcut telefon teması başlamadan önce müşterinin vadeli mevduata abone olma olasılığını (`y`) sıralamaktır. UCI veri sözlüğünde `duration` mevcut görüşmenin süresidir ve arama bittikten sonra bilinir; bu nedenle modele alınmaz. `campaign` değişkeni son görüşmeyi de içerdiğinden, özellik hattı bu sayıdan bir çıkararak tahmin anından önce tamamlanmış görüşme sayısını temsil eder. `contact`, `day` ve `month` planlanan mevcut temasın önceden bilinen koşulları olarak kullanılır.
 
 ## Veri kaynağı
 
@@ -12,7 +12,7 @@ Amaç, müşterinin mevcut telefon görüşmesi tamamlandığında vadeli mevdua
 - Kaynak arşiv: `https://archive.ics.uci.edu/static/public/222/bank+marketing.zip`.
 - Kullanılan dosya: arşivden çıkarılan özgün `bank-full.csv` (45.211 gözlem, 16 girdi değişkeni ve hedef `y`).
 - Sayısal ve kategorik değişkenler birlikte yer alır. Hedef sınıfı `yes` 5.289 (%11,70), `no` 39.922 (%88,30) kayıttır.
-- CSV'de boş hücre bulunmaz. `unknown` değerleri ayrı kategorilerdir; `pdays=-1` önceki kampanyada temas olmadığını belirten özel koddur.
+- CSV'de boş hücre bulunmaz. `unknown` değerleri ayrı kategorilerdir; `pdays=-1` önceki kampanyada temas olmadığını belirten özel koddur. Yıl/tam tarih, haftanın günü ve bank-additional sürümünde yer alan beş makroekonomik gösterge bu dosyada bulunmaz.
 - Ham veri depoya eklenmez. `python src/data/download_data.py` ile UCI arşivinden `data/raw/bank-full.csv` oluşturulur.
 
 ## Değerlendirme tasarımı
@@ -46,12 +46,11 @@ Rastgelelik tohumu 42'dir. Dönüşüm parametreleri pipeline içinde her eğiti
 
 ## İlgili hazır çözümlerden farkı
 
-Paylaşılan beş Kaggle notebook'u 41.188 satırlı, `day_of_week` ve makroekonomik alanlar içeren `bank-additional` türevini kullanıyor; bu proje 45.211 satırlı özgün `bank-full.csv` sürümünü inceliyor. Bu nedenle kaynak çalışmaların metrikleriyle sayısal model üstünlüğü kıyası yapılmıyor. Kaggle örneklerinden biri de kronolojik dış test kullandığından, bu tasarım tek başına özgün katkı olarak sunulmuyor.
+İncelenen çalışmalar Bank Marketing ailesinin farklı sürümlerini kullanır. Paylaşılan Kaggle notebook'larında 41.188 × 20 boyutlu, `day_of_week` ve makroekonomik göstergeler içeren bank-additional-kökenli varyantlar görülür; bu proje UCI arşivindeki 45.211 satırlı `bank-full.csv` dosyasını kullanır. Veri sürümleri, alanlar ve değerlendirme tasarımları farklı olduğundan skorlar doğrudan karşılaştırılmamıştır. Hücre bazlı kaynak incelemesi [`reports/related_work_review.md`](reports/related_work_review.md) dosyasındadır.
 
-Projenin farkı, mevcut temas başlamadan önceki tahmin senaryosunu açıkça tanımlaması (`duration` çıkarılır, `campaign-1` kullanılır), model seçimini eğitim verisinde zaman sıralı CV ile yapması, AP'yi birincil metrik olarak raporlaması ve ablasyon ile dönemsel test hatası analizlerini aynı akışta birleştirmesidir. Bu, yeni algoritma veya nedensel etki iddiası değildir. Hücre bazlı karşılaştırma ve kaynak sınırlamaları için [`reports/related_work_review.md`](reports/related_work_review.md) dosyasına bakın.
+Hazır çalışmalarda keşifsel grup karşılaştırmaları ve farklı modelleme düzenleri bulunur; örneklerden biri kronolojik dış test de kullanır. Bu projede arama öncesi tahmin anı tanımlanmış, görüşme sonrası bilinen `duration` çıkarılmış, mevcut aramayı içeren `campaign` alanı önceki tamamlanmış temas sayısına dönüştürülmüş, model seçimi zaman sıralı CV ile yürütülmüş ve AP öncelikli ölçüt olarak raporlanmıştır. Kontrollü ablation ve dönemsel test hata analizi de aynı akışa eklenmiştir. Bu yaklaşım yeni algoritma veya nedensel etki iddiası taşımaz.
 
-Model iyileştirme denemesinde 12 derinlik/yaprak büyüklüğü birleşimi aynı zaman sıralı CV ile tarandı; en iyi birleşim mevcut `max_depth=8`, `min_samples_leaf=40` ayarını değiştirmedi. Karar eşiği, eğitim içi CV'de ortalama dengeli doğruluğa göre 0,62 seçildi. Bu eşik test accuracy değerini 0,517'den 0,661'e yükseltti; recall 0,591'den 0,338'e düştü. Tüm müşterilere `no` demek testte 0,726 accuracy verse de recall sıfırdır. Bu nedenle yalnız accuracy artışı model başarısı olarak sunulmaz. Eşik ve budama çıktıları notebook içinde kayıtlıdır; ayrıca `reports/tables/threshold_test_comparison.csv` ve `reports/tables/pruning_search.csv` dosyalarına yazılır.
-
+Deneylerde bazı ön işleme tercihleri CV sıralamasına katkı sağlamış, karmaşıklık artışı ileri dönem AP'sini düşürmüş, karar eşiği ise accuracy-recall dengesini değiştirmiştir. Ayrıntılı ölçümler ve neden-sonuç değerlendirmesi [`reports/experiment_findings.md`](reports/experiment_findings.md) dosyasında sunulur. Yalnızca accuracy'yi artıran eşik, pozitif sınıf başarısını sıfırladığı için model iyileştirmesi sayılmamıştır.
 ## Atıf
 
 Moro, S., Rita, P., & Cortez, P. (2014). *Bank Marketing* [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5K306.

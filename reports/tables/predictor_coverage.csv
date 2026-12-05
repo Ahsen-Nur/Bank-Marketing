@@ -1,0 +1,8 @@
+Bilgi grubu,Kaynak dosyadaki durum,Analiz kararı
+Fiziksel boş hücre,0 boş hücre,İmputasyon gerekmiyor; unknown ve sentinel kodları ayrıca korunuyor.
+Yıl / tam tarih damgası,Bulunmuyor,Kaynak satır sırası yaklaşık dönem bilgisi olarak kullanılıyor; takvim yılı türetilmiyor.
+Haftanın günü,day_of_week bulunmuyor; yalnız day (ayın günü) var,Ayın günü haftanın günü olarak yorumlanmıyor.
+Makroekonomik göstergeler,"emp.var.rate, cons.price.idx, cons.conf.idx, euribor3m ve nr.employed bulunmuyor",Bu alanlar dış kaynaktan eklenmiyor; sonuçlar bu kapsam sınırında raporlanıyor.
+duration,Mevcut görüşme süresi olarak bulunuyor,Görüşme sonrasında bilindiği için arama öncesi tahminde dışarıda bırakılıyor.
+campaign,Mevcut son teması da içeren toplam sayaç,Özellik hattı bir çıkararak yalnız önceki tamamlanmış temas sayısını kullanıyor.
+pdays=-1,Önceki kampanyada temas yok kodu,Eksik gün sayısı gibi ele alınmıyor; önceki temas göstergesiyle ayrıştırılıyor.
