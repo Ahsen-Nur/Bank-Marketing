@@ -136,11 +136,11 @@ P("Kaynak dosyada 10 metin türünde ve 7 tamsayı türünde sütun bulunur (hed
 # 3. EDA
 story += [PageBreak(), P("3. Keşifsel veri analizi", "H1TR"),
 P("EDA; veri boyutu ve türleri, hedef oranı, boş hücreler, yinelenen satırlar, kategorik ‘unknown’ oranları, sayısal dağılımlar ve kaynak sırasındaki ay blokları üzerinde yürütülmüştür. Analiz eğitim-test ayrımından sonra veri kalitesini tanımlayıcı biçimde incelemiştir; test istatistikleri ön işleme parametrelerini öğrenmek veya modeli seçmek için kullanılmamıştır."),
-image(FIG / "target_and_missing_values.png", height=7.0*cm),
-P("Şekil 1. Hedef sınıf sayıları ve sütun bazında eksik değer görünümü. Hedef dengesizdir; ham tabloda eksik hücre bulunmamaktadır.", "CaptionTR"),
+image(FIG / "eda_train_target.png", height=7.0*cm),
+P("Şekil 1. Eğitim kümesindeki hedef sınıf sayıları. Kaynak dosyada eksik hücre bulunmadığı veri kalitesi tablosunda ayrıca raporlanmıştır.", "CaptionTR"),
 P("Veri kalite denetiminde 45.211 satırda eksik hücre ve tamamen yinelenen satır saptanmamıştır. `unknown` etiketleri en çok poutcome sütununda (36.959; %81,75), contact sütununda (13.020; %28,80), education sütununda (1.857; %4,11) görülür; job sütununda 288 kayıt (%0,64) vardır. Bu düzeylerin çokluğu, tüm değişkenlerde eksik yanıt anlamına gelmez: contact için kaynağın sözlüğü `unknown` iletişim türünü, poutcome için ise önceki kampanya bilgisinin bilinmediği/uygulanmadığı durumu kodlar. Bunları otomatik silmek veri kaybına ve iş anlamının bozulmasına yol açabilir."),
-image(FIG / "numeric_feature_distributions.png", height=7.0*cm),
-P("Şekil 2. Sayısal özelliklerin dağılımları. Bazı sayısal alanlarda sağa çarpıklık ve geniş aralıklar görülür; modelleme öncesinde yalnızca görsel olarak uç görünen değerleri silmek yerine sağlam ölçekleme ve ağaç tabanlı yöntemler karşılaştırılmıştır.", "CaptionTR"),
+image(FIG / "eda_train_numeric_by_target.png", height=7.0*cm),
+P("Şekil 2. Sayısal özelliklerin hedef sınıfına göre ECDF dağılımları. Eğriler dağılımsal farkları gösterir; nedensel etki veya tek başına tahmin başarısı kanıtı değildir.", "CaptionTR"),
 P("UCI’nin özgün veri sözlüğüne göre `day`, ayın günü (1-31) anlamındadır; bir haftanın günü değildir. Veri indirme ve okuma hattı, sayfa üzerinde görülebilen API alan etiketine değil, özgün `bank-full.csv` ve ona eşlik eden veri sözlüğüne göre doğrulanmıştır. Bu, alanı yanlış yorumlayıp haftalık sezon etkisi çıkarmayı engeller."),
 image(FIG / "target_rate_by_date_block.png", height=6.8*cm),
 P("Şekil 3. Kaynak sırasındaki ay bloklarında yes oranı. Dönem boyunca hedef oranı güçlü biçimde değişmektedir; modelleme ve değerlendirmede zaman sırasını korumamızın ana nedeni bu değişimdir.", "CaptionTR"),
@@ -240,14 +240,16 @@ image(FIG / "test_error_by_month.png", height=6.5*cm),
 P("Şekil 8. Test hata oranının ay etiketine göre dağılımı. Yıl damgası bulunmadığından aynı ay adı farklı dönemleri birleştirebilir.", "CaptionTR")]
 
 month_names_tr = {"jan": "Ocak", "feb": "Şubat", "mar": "Mart", "apr": "Nisan", "may": "Mayıs", "jun": "Haziran", "jul": "Temmuz", "aug": "Ağustos", "sep": "Eylül", "oct": "Ekim", "nov": "Kasım", "dec": "Aralık"}
-worst_month = month_names_tr.get(str(month_errors["hata_oranı"].idxmax()), str(month_errors["hata_oranı"].idxmax()))
-best_month = month_names_tr.get(str(month_errors["hata_oranı"].idxmin()), str(month_errors["hata_oranı"].idxmin()))
+worst_month_code = str(month_errors["hata_oranı"].idxmax())
+best_month_code = str(month_errors["hata_oranı"].idxmin())
+worst_month = month_names_tr.get(worst_month_code, worst_month_code)
+best_month = month_names_tr.get(best_month_code, best_month_code)
 fp_balance = numeric_errors.loc["balance", "False Positive"]
 correct_balance = numeric_errors.loc["balance", "Correct"]
 fn_pdays = numeric_errors.loc["pdays", "False Negative"]
 correct_pdays = numeric_errors.loc["pdays", "Correct"]
 story += [
-P(f"Somut bulgu 1 — dönem farkı: en yüksek aylık hata oranı {worst_month} ayında %{month_errors.loc[worst_month, 'hata_oranı']*100:.1f} ({int(month_errors.loc[worst_month, 'kayıt']):,} kayıt); en düşük oran {best_month} ayında %{month_errors.loc[best_month, 'hata_oranı']*100:.1f} ({int(month_errors.loc[best_month, 'kayıt']):,} kayıt). Bu ay gruplarının hedef oranları farklıdır; fark nedensel ay etkisi değildir."),
+P(f"Somut bulgu 1 — dönem farkı: en yüksek aylık hata oranı {worst_month} ayında %{month_errors.loc[worst_month_code, 'hata_oranı']*100:.1f} ({int(month_errors.loc[worst_month_code, 'kayıt']):,} kayıt); en düşük oran {best_month} ayında %{month_errors.loc[best_month_code, 'hata_oranı']*100:.1f} ({int(month_errors.loc[best_month_code, 'kayıt']):,} kayıt). Bu ay gruplarının hedef oranları farklıdır; fark nedensel ay etkisi değildir."),
 P(f"Somut bulgu 2 — hata türü: yanlış pozitif sayısı {total_fp:,}, yanlış negatif sayısı {total_fn:,} olup, model birçok negatif müşteriye yes etiketi vermektedir. Eşik maliyeti/kapasitesi bilinmediğinden bu trade-off'un operasyonel olarak uygunluğu belirlenemez."),
 P(f"Somut bulgu 3 — müşteri profili: yanlış pozitiflerde balance medyanı {fp_balance:.1f}, doğru tahminlerde {correct_balance:.1f}; yanlış negatiflerde pdays medyanı {fn_pdays:.1f}, doğru tahminlerde {correct_pdays:.1f}'dir. Bu betimsel farklar dönem ve müşteri bileşimiyle karışabilir; nedensellik göstermez."),
 P("İyileştirme önerileri: karar eşiğini yalnız eğitim dönemindeki doğrulama tahminlerinde maliyet/kapasite hedefiyle seçmek; tam tarih damgası ve daha güncel kampanya verisi toplamak; dönem bazında AP, recall ve hata oranını izlemek; yakın dönem rolling değerlendirmeyi denemek. Bu öneriler mevcut veriyle ölçülmemiştir.")]
